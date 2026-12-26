@@ -1,0 +1,75 @@
+# Tasks: Nhật ký luyện speaking và lời khuyên qua Telegram
+
+**Input**: Tài liệu thiết kế trong `specs/002-telegram-speaking-coach/`
+
+**Prerequisites**: plan.md, spec.md, research.md, data-model.md, contracts/
+
+**Tests**: Có, cho phần xử lý thuần trong `apps-script/Core.gs`
+
+**Kí hiệu**: việc có ghi **(người học)** cần tài khoản của người học nên không làm thay được.
+
+## Phase 1: Setup
+
+- [X] T001 Tạo `apps-script/appsscript.json` với múi giờ Asia/Ho_Chi_Minh, V8 và các quyền tối thiểu
+- [X] T002 [P] Tạo khung kiểm thử nạp `apps-script/Core.gs` trong `tests/core.test.js`
+
+## Phase 2: Foundational
+
+- [X] T003 Đọc và kiểm tra dòng `Log`, gộp thành lần lưu trong `apps-script/Core.gs` theo data-model.md `Batch.savedAt`, `Batch.session`, `Batch.minutes`, `Batch.band`, `Batch.phrases`, `Mistake.said`, `Mistake.correct`, `Mistake.type`
+- [X] T004 Kiểm thử đọc dòng, dòng sai và một lần lưu nhiều lỗi trong `tests/core.test.js`
+- [X] T005 Đọc Sheet, đọc Script Properties, khóa chạy trùng và gửi Telegram trong `apps-script/Main.gs`
+
+## Phase 3: User Story 1 - Lưu phiên và được xác nhận (P1) 🎯 MVP
+
+**Goal**: Nói một câu là phiên được lưu và Telegram báo lại.
+
+**Independent Test**: Mục A và C trong quickstart.md.
+
+- [X] T006 [P] [US1] Viết hướng dẫn "Save my session" trong `claude/project-instructions.md` theo contracts/sheet.md
+- [X] T007 [US1] Kiểm thử xác nhận, cảnh báo và chờ nội dung ổn định trong `tests/core.test.js`
+- [X] T008 [US1] Soạn tin xác nhận, cảnh báo trong `apps-script/Core.gs` theo contracts/telegram-messages.md
+- [X] T009 [US1] Thêm `setup`, `sendTest` và nhịp chạy 5 phút gửi xác nhận trong `apps-script/Main.gs`
+- [ ] T010 [US1] **(người học)** Thử ghi bằng giọng nói theo mục A của `specs/002-telegram-speaking-coach/quickstart.md`
+
+**Checkpoint**: T010 không đạt thì đổi cách ghi trong research.md mục 1 trước khi dùng thật.
+
+## Phase 4: User Story 2 - Tổng kết ngày và lời nhắc (P2)
+
+**Goal**: Mỗi tối có một tin gộp kèm lời khuyên.
+
+**Independent Test**: Nhật ký mẫu 4 phiên, 65 phút cho ra đúng một tin đúng số.
+
+- [X] T011 [US2] Kiểm thử lịch gửi, số liệu ngày, lỗi nhiều phiên và thiếu lời khuyên trong `tests/core.test.js`
+- [X] T012 [US2] Tính số liệu ngày, đọc data-model.md `Advice.kind`, `Advice.date`, soạn lời nhắc và tổng kết ngày trong `apps-script/Core.gs`
+- [X] T013 [US2] Nối lời nhắc, tổng kết ngày và giờ gửi đổi được vào nhịp chạy trong `apps-script/Main.gs`
+- [X] T014 [P] [US2] Viết câu lệnh hẹn giờ hằng ngày trong `claude/scheduled-tasks.md`
+
+## Phase 5: User Story 3 - Tổng kết tuần (P3)
+
+**Goal**: Tối Chủ nhật thấy tiến bộ so với tuần trước.
+
+**Independent Test**: Nhật ký mẫu 2 tuần cho ra số khớp khi đếm tay.
+
+- [X] T015 [US3] Kiểm thử tuần có so sánh, tuần đầu và tuần trống trong `tests/core.test.js`
+- [X] T016 [US3] Tính và soạn tổng kết tuần trong `apps-script/Core.gs`
+- [X] T017 [US3] Nối tổng kết tuần vào nhịp chạy trong `apps-script/Main.gs`
+- [X] T018 [US3] Viết câu lệnh hẹn giờ hằng tuần trong `claude/scheduled-tasks.md`
+
+## Phase 6: Polish
+
+- [X] T019 Chạy cả nhịp với Sheet và Telegram giả lập: gửi lỗi thì thử lại, không gửi trùng, trong `tests/core.test.js`
+- [X] T020 [P] Viết hướng dẫn cài từng bước trong `README.md`
+- [ ] T021 **(người học)** Cài thật theo mục C, D của `specs/002-telegram-speaking-coach/quickstart.md`
+
+## Dependencies
+
+- Phase 1 → Phase 2 → US1 → US2 → US3 → Polish. US2 và US3 dùng chung nhịp chạy của US1.
+- T010 không chặn việc viết mã, nhưng chặn T021.
+
+## Parallel Example
+
+- T006 làm cùng lúc với T007; T014 làm cùng lúc với T012.
+
+## Implementation Strategy
+
+MVP là US1: lưu được và Telegram báo lại. Sau đó thêm tổng kết ngày, rồi tổng kết tuần.
