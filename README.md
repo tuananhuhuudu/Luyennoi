@@ -31,7 +31,7 @@ Làm **bước 1–2 trước**. Nếu Claude chưa ghi được vào Sheet thì
 Tạo hai tác vụ hẹn giờ theo `claude/scheduled-tasks.md`. Thay `<ID_SHEET>` bằng mã trong link Sheet của bạn.
 
 ## Tùy chỉnh
-Thêm vào thuộc tính tập lệnh: `NUDGE_TIME` (mặc định `20:30`), `DIGEST_TIME` (`22:00`), `NUDGE_ON` (`false` để tắt lời nhắc). Nếu đổi `DIGEST_TIME`, dời tác vụ của Claude sớm hơn khoảng 30 phút. Chạy `stop` để tắt toàn bộ, `setup` để bật lại.
+Nhắn `/gio` cho bot để xem giờ; đổi bằng `/gio ngay 21:00`, `/gio tuan 20:30`, `/gio nhac 19:30` hoặc `/gio nhac tat`. Tổng kết sớm hơn 21:30 thì lời khuyên của Claude đến riêng sau đó. Chạy `stop` để tắt toàn bộ, `setup` để bật lại.
 
 ## Kiểm thử
 ```sh
@@ -40,6 +40,23 @@ node --test tests/
 
 Tài liệu thiết kế: `specs/002-telegram-speaking-coach/`.
 
-Nhắn `/homnay` hoặc `/tuannay` cho bot để xem tổng kết và lời khuyên bất cứ lúc nào (trả lời trong khoảng 1 phút).
+Nhắn `/homnay` hoặc `/tuannay` cho bot để xem tổng kết và lời khuyên bất cứ lúc nào (trả lời trong khoảng 1 phút, hoặc vài giây nếu bật trả lời ngay). Thêm tên phiên để xem riêng, ví dụ `/homnay youtube`.
+
+Mỗi trưa 12:00 bot gửi một câu bạn từng nói sai để sửa lại; đúng thì lâu hơn mới hỏi lại, sai thì mai hỏi. `/on` lấy thêm câu, `/dapan` xem đáp án, `/dung` khi câu của bạn cũng đúng, `/bo` bỏ hẳn câu đó, `/gio on 12:30` đổi giờ.
+
+`/gio sang 06:00` để bot gọi dậy, 5 phút một lần, tối đa 12 lần, tới khi bạn nhắn `/day` hoặc nhắn gì đó; `/gio sang tat` để tắt.
+
+`/chuoi` xem chuỗi ngày học và phiên lâu chưa luyện; `/band` xem band và lỗi tháng này, bot tự gửi báo cáo tháng trước lúc 9:00 ngày 1.
 
 Gõ `/tuan` trong project Claude để có nhận xét cả tuần theo tiêu chí IELTS Speaking; bot gửi sang Telegram sau khoảng 2 phút.
+
+## Trả lời ngay (không bắt buộc)
+
+Mặc định bot xem tin mỗi phút một lần. Để bot trả lời sau vài giây:
+
+1. Apps Script: **Triển khai → Tùy chọn triển khai mới → Ứng dụng web**, chạy bằng tên **Tôi**, quyền truy cập **Bất kỳ ai**.
+2. Chép URL kết thúc bằng `/exec` vào thuộc tính tập lệnh `WEBAPP_URL`. Đừng đăng URL này lên GitHub.
+3. Chạy `startWebhook`. Hàm này tạo mã bí mật; yêu cầu sai mã hoặc không phải từ chat của bạn đều bị bỏ qua.
+
+- Sửa mã xong phải vào **Quản lý tùy chọn triển khai → Chỉnh sửa → Phiên bản mới**, nếu không phần trả lời lệnh vẫn chạy mã cũ.
+- `checkWebhook` xem tình trạng, `startWebhook` chạy lại để đổi mã, `stopWebhook` quay về kiểu mỗi phút.
