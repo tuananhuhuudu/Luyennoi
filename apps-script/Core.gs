@@ -3,6 +3,7 @@
 const LOG_HEADERS = ['Lưu lúc', 'Phiên', 'Part', 'Chủ đề', 'Số phút', 'Band',
   'Mình đã nói', 'Câu đúng', 'Loại lỗi', 'Từ mới', 'Buổi sau cần cải thiện'];
 const ADVICE_HEADERS = ['Loại', 'Ngày', 'Lời khuyên', 'Câu ví dụ'];
+const LINK_HEADERS = ['Phiên', 'Link'];
 const ERROR_TYPES = ['Thì', 'Số ít/số nhiều', 'Mạo từ', 'Chủ ngữ-động từ', 'Thiếu động từ',
   'Giới từ', 'Dùng từ', 'Trật tự từ', 'Diễn đạt', 'Khác'];
 const TELEGRAM_LIMIT = 4096;
@@ -317,12 +318,12 @@ function bandMessage(date, batches) {
   return finish(lines);
 }
 
-function nudgeMessage(batches, today) {
+function nudgeMessage(batches, today, all) {
   const streak = streaks(batches, today).now, stale = lastPractice(batches, today)[0];
   const past = batches.filter(function (b) { return b.date && b.mistakes.length; })
     .sort(function (a, b) { return a.key < b.key ? 1 : -1; });
   return finish([streak ? '🔥 ' + streak + '-day streak. Don\'t break it today! Got 10 minutes to practise?' : '⏰ Nothing saved today yet. Got 10 minutes to practise?',
-    '💪 ' + pickLine(NUDGE_LINES, today),
+    '💪 ' + pickLine(NUDGE_LINES, today, 0, all),
     stale && stale.days >= 3 ? '😴 You haven\'t practised "' + stale.session + '" for ' + many(stale.days, 'day') + '.' : null,
     past.length ? '\n🔁 Quick review\n' + wrongRight(past[0].mistakes[0]) + '\n' : null,
     '💾 Already practised? Say "Save my session" in that chat.']);
@@ -535,14 +536,14 @@ function timeCommand(text, config, now, all) {
 }
 
 // Câu động lực: gọi dậy càng nhiều lần càng gắt; mỗi ngày một câu khác nhau.
-const WAKE_SOFT = ["Rise and shine! Your 7.0 won't earn itself.",
+const WAKE_SOFT = ["Rise and shine! Your {band} won't earn itself.",
   "Ten minutes this morning beats an hour you never start.",
   "Fix one mistake today, and you'll make one fewer on test day.",
   "Your future self is counting on you.",
   "You don't have to sound perfect. You just have to start talking.",
   "Small steps every day add up to big results.",
   "Let's get the hardest part out of the way: getting up."];
-const WAKE_HARD = ["Your bed is not going to give you a 7.0.",
+const WAKE_HARD = ["Your bed is not going to give you a {band}.",
   "The examiner doesn't give marks for sleeping in.",
   "Stop hitting the snooze button and start hitting your target.",
   "The test fee wasn't cheap. Get up and make it count.",
@@ -555,9 +556,12 @@ const NUDGE_LINES = ["Five minutes is still better than nothing.",
   "Progress is made on the days you don't feel like it.",
   "You've come too far to give up now.",
   "Get it over with now, and you can relax all evening.",
-  "If you want a 7.0, today counts too."];
+  "If you want a {band}, today counts too."];
 
-function pickLine(lines, date, extra) { return lines[(daysBetween('2026-01-01', date) + (extra || 0)) % lines.length]; }
+// {band} là mục tiêu đặt bằng /thi, chưa đặt thì 7.0.
+function pickLine(lines, date, extra, all) {
+  return lines[(daysBetween('2026-01-01', date) + (extra || 0)) % lines.length].replace('{band}', (readJson((all || {}).EXAM).target || 7).toFixed(1));
+}
 
 function minuteOf(t) { return Number(t.slice(0, 2)) * 60 + Number(t.slice(3)); }
 
@@ -591,6 +595,80 @@ function pickSessions(batches, words) {
   return byName.length ? byName : batches.filter(function (b) { return key(b.topic + '|' + b.part).indexOf(want) >= 0; });
 }
 
+// Link mở thẳng từng phiên trên Claude, nằm ở trang "Links". Chỉ nhận link của claude.ai.
+function claudeLink(s) {
+  const m = clean(s).match(/^https:\/\/claude\.ai\/(chat|project)\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?:[?#\/].*)?$/i);
+  return m ? 'https://claude.ai/' + m[1].toLowerCase() + '/' + m[2].toLowerCase() : null;
+}
+
+function parseLinks(rows) {
+  return rows.map(function (r) { return { session: clean(r[0]), url: claudeLink(r[1]), topic: '', part: '' }; })
+    .filter(function (l) { return l.session && l.url; });
+}
+
+function linkButtons(links) { return links.map(function (l) { return [{ text: '🎙 ' + l.session, url: l.url }]; }); }
+
+// Ngày thi: thuộc tính EXAM = {date, month (true: mới biết tháng, tính tới ngày 1), target}.
+function examLine(all, batches, today) {
+  const e = readJson(all.EXAM);
+  if (!e.date) return null;
+  const left = daysBetween(today, e.date), month = MONTHS[Number(e.date.slice(5, 7)) - 1];
+  if (left < 0 || (e.month && left === 0)) return null;
+  const band = summarize(between(batches, addDays(today, -29), today)).band;
+  return (left === 0 ? '🍀 Exam day! Good luck!' : '🗓 ' + many(left, 'day') + ' to ' + (e.month ? month : 'your exam on ' + shortDate(e.date)) + '.') +
+    (e.target ? ' 🎯 Target ' + e.target.toFixed(1) + (band === null ? '.' : ', now about ' + bandText(band) + '.') : '');
+}
+
+// /thi 15/04, /thi 04/2027 (mới biết tháng), /thi 7.0 (mục tiêu), /thi tat. Trả về null nếu là lệnh khác.
+function examCommand(text, now, all, batches) {
+  const words = plain(text).replace(/thang\s+(\d{1,2})(?!\d)/, 'thang$1').split(/\s+/);
+  if (words[0].split('@')[0] !== '/thi') return null;
+  const help = '✏️ To set it:\n/thi 15/04 (exam date)\n/thi thang 4 (only the month)\n/thi 7.0 (target band)\n/thi tat (turn it off)';
+  const old = readJson(all.EXAM), next = Object.assign({}, old);
+  if (words.length === 1) return { props: {}, text: finish(['🎓 Your exam', examLine(all, batches, now.date) || (old.date ? 'That date has passed.' : 'No date yet.'), '', help]) };
+  if (words.length === 2 && words[1] === 'tat') return { props: { EXAM: null }, text: '🔕 Exam countdown is off.' };
+  const fail = function (w) { return { props: {}, text: '⚠️ I don\'t understand "' + clip(w, 40) + '". Nothing was changed.\n\n' + help }; };
+  for (let i = 1; i < words.length; i++) {
+    const w = words[i], day = w.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/), month = w.match(/^thang(\d{1,2})$/) || w.match(/^(\d{1,2})\/(\d{4})$/);
+    if (/^[4-9][.,][05]$/.test(w)) { next.target = Number(w.replace(',', '.')); continue; }
+    if (!day && !month) return fail(w);
+    const year = Number(now.date.slice(0, 4)), fixed = day ? day[3] : month[2];
+    const make = function (y) { return y + '-' + pad2(day ? day[2] : month[1]) + '-' + (day ? pad2(day[1]) : '01'); };
+    const date = fixed ? make(fixed) : make(year) >= now.date ? make(year) : make(year + 1), real = parseMoment(date);
+    if (!real || date < now.date || date > addDays(now.date, 1100)) return fail(w);
+    next.date = date;
+    next.month = !day;
+  }
+  if (next.target > 9) return fail(String(next.target));
+  const saved = JSON.stringify(next);
+  return { props: { EXAM: saved }, text: finish(['✅ Saved', examLine({ EXAM: saved }, batches, now.date) || '🎯 Target ' + next.target.toFixed(1) + '. Add your exam date to start the countdown.',
+    next.date && next.month ? 'I count to the 1st because there is no exact date yet. Send /thi 15/04 when you have one.' : null,
+    next.date ? '☀️ You will see this in every wake-up call.' : null]) };
+}
+
+// /luyen: nút mở phiên. /link <tên phiên> <link>: đổi link. Trả về null nếu là lệnh khác.
+function practiceCommand(text, links) {
+  const words = clean(text).split(/\s+/), command = words[0].toLowerCase().split('@')[0];
+  const names = links.map(function (l) { return '• ' + l.session; });
+  if (command === '/luyen') {
+    const want = words.slice(1).join(' '), picked = want ? pickSessions(links, want) : links;
+    if (!links.length) return { props: {}, text: '🔗 No session links yet. Add them in the "Links" tab of your Sheet.' };
+    if (!picked.length) return { props: {}, text: finish(['🔍 No session matches "' + clip(want, 60) + '". Here are all of them.']), links: links };
+    return { props: {}, text: '🎙 Ready to practise? Tap a session to open it in Claude.\n\nWhen you finish, say "Save my session".', links: picked };
+  }
+  if (command !== '/link') return null;
+  const help = '✏️ To change a link:\n/link part2 https://claude.ai/chat/...\n\nTo get it, open the chat on claude.ai and copy the address.';
+  const fail = function (why) { return { props: {}, text: finish(['⚠️ ' + why + ' Nothing was changed.', '', help, names.length ? '\nYour sessions:' : null].concat(names)) }; };
+  if (words.length === 1) return { props: {}, text: finish(['🔗 Sessions with a link', names.length ? null : 'None yet.'].concat(names, ['', help])) };
+  const url = claudeLink(words[words.length - 1]), want = words.slice(1, -1).join(' ');
+  if (!url) return fail('That is not a link to a Claude chat.');
+  if (!want) return fail('The session name is missing.');
+  const found = pickSessions(links, want);
+  if (found.length !== 1) return fail(found.length ? '"' + clip(want, 60) + '" matches more than one session.' : 'No session matches "' + clip(want, 60) + '".');
+  const next = Object.assign({}, found[0], { url: url });
+  return { props: {}, text: '✅ Link updated for "' + next.session + '". Tap to check it.', links: [next], link: next };
+}
+
 function replyTo(text, batches, advice, now, config) {
   const command = clean(text).toLowerCase().split(/[\s@]/)[0];
   const words = clean(text).split(/\s+/).slice(1).join(' ');
@@ -615,7 +693,7 @@ function replyTo(text, batches, advice, now, config) {
   }
   if (command === '/chuoi') return streakMessage(batches, now.date);
   if (command === '/band') return bandMessage(now.date, batches);
-  return '🤖 What I can do\n📅 /homnay today\'s mistakes and advice\n📊 /tuannay this week\'s summary\n🔁 /on review an old mistake\n🔥 /chuoi your streak\n📈 /band this month\'s band\n⏰ /gio see or change message times\n\n💡 Add a session name to see just that one, for example /homnay youtube.';
+  return '🤖 What I can do\n🎙 /luyen open a session in Claude\n📅 /homnay today\'s mistakes and advice\n📊 /tuannay this week\'s summary\n🔁 /on review an old mistake\n🔥 /chuoi your streak\n📈 /band this month\'s band\n🎓 /thi exam date and target\n🔗 /link change a session\'s link\n⏰ /gio see or change message times\n\n💡 Add a session name to see just that one, for example /homnay youtube.';
 }
 
 // Quyết định tin nào cần gửi. text = null nghĩa là đã xử lý, không cần gửi.
@@ -661,15 +739,16 @@ function planTick(input) {
       finish(['📅 Advice for ' + shortDate(when.date), '', findAdvice([r], 'ngày', when.date, between(batches, when.date, when.date))]) : null });
   });
 
-  const slot = wakeSlot(config, sent, now);
+  const slot = wakeSlot(config, sent, now), exam = examLine(sent, batches, now.date);
   if (slot >= 0 && !sent[wakeKey(now.date, slot)]) {
-    messages.push({ key: wakeKey(now.date, slot), text: (slot < 2 ? '⏰' : '🚨😤🚨') + ' WAKE UP! TIME TO STUDY! (' + (slot + 1) + '/' + WAKE_TIMES + ')\n' + (slot < 2 ? '🌅 ' : '🛏❌ ') + pickLine(slot < 2 ? WAKE_SOFT : WAKE_HARD, now.date, slot) + '\n\n👉 Reply /day to stop me.' });
+    messages.push({ key: wakeKey(now.date, slot), text: (slot < 2 ? '⏰' : '🚨😤🚨') + ' WAKE UP! TIME TO STUDY! (' + (slot + 1) + '/' + WAKE_TIMES + ')\n' + (slot < 2 ? '🌅 ' : '🛏❌ ') + pickLine(slot < 2 ? WAKE_SOFT : WAKE_HARD, now.date, slot, sent) +
+      (exam ? '\n' + exam : '') + '\n\n👉 Reply /day to stop me.' });
   }
 
   const nudgeKey = 'nudge:' + now.date;
   if (config.nudgeOn && !sent[nudgeKey] && now.time >= config.nudgeTime && now.time < digestAt(now.date, config) &&
       !batches.some(function (b) { return b.date === now.date; })) {
-    messages.push({ key: nudgeKey, text: nudgeMessage(batches, now.date) });
+    messages.push({ key: nudgeKey, text: nudgeMessage(batches, now.date, sent) });
   }
 
   // Gồm cả hôm qua để gửi bù khi Telegram lỗi đến quá nửa đêm.

@@ -49,6 +49,23 @@ Mỗi tối, người học nhận một tin gộp tất cả phiên trong ngày
 
 ---
 
+### User Story 4 - Bấm một nút là vào đúng phiên trên Claude (Priority: P2, thêm 2026-12-28)
+
+Người học muốn luyện thì bấm nút trong Telegram và vào thẳng phiên đó trên Claude, không phải mở ứng dụng rồi tìm.
+
+**Why this priority**: Càng ít bước thì càng dễ bắt đầu, nhất là lúc vừa bị gọi dậy.
+
+**Independent Test**: Nhắn `/luyen`, bấm từng nút, kiểm tra mở đúng phiên.
+
+**Acceptance Scenarios**:
+
+1. **Given** năm phiên đã có link, **When** nhắn `/luyen`, **Then** thấy năm nút và nút nào mở đúng phiên đó.
+2. **Given** nhắn `/luyen youtube`, **When** bot trả lời, **Then** chỉ có nút của phiên khớp tên.
+3. **Given** tin gọi dậy hoặc nhắc luyện, **When** tin tới, **Then** có sẵn các nút bên dưới.
+4. **Given** người học mở phiên mới, **When** nhắn `/link part2 <link>`, **Then** chỉ link của phiên đó đổi; link sai hoặc tên không rõ thì không đổi gì.
+
+---
+
 ### User Story 3 - Nhận tổng kết và lời khuyên hàng tuần (Priority: P3)
 
 Tối Chủ nhật, người học nhận tổng kết tuần: số phiên, số phút, điểm ước lượng, lỗi lặp nhiều nhất, từ mới, so sánh với tuần trước và 3 việc cần làm.
@@ -96,6 +113,9 @@ Tối Chủ nhật, người học nhận tổng kết tuần: số phiên, số
 - **FR-014**: Hệ thống MUST chỉ gửi tin cho tài khoản Telegram của chủ dự án; thông tin bí mật của bot MUST NOT nằm trong nhật ký hoặc kho mã.
 - **FR-015**: Người học MUST đổi được các giờ gửi và tạm tắt được lời nhắc.
 - **FR-016**: Hệ thống MUST tiếp tục chạy khi máy tính của người học đang tắt.
+- **FR-017**: Người học MUST mở được từng phiên trên Claude bằng một lần bấm trong Telegram, và đổi được link ngay trong Telegram.
+- **FR-018**: Hệ thống MUST chỉ nhận link tới claude.ai; link MUST NOT nằm trong kho mã; thiếu link MUST NOT chặn tin nào.
+- **FR-019**: Người học MUST đặt được ngày thi (hoặc chỉ tháng thi) và band mục tiêu trong Telegram; khi đã đặt, tin gọi dậy MUST có số ngày còn lại, mục tiêu và band trung bình 30 ngày qua; qua ngày thi thì dòng này tự mất.
 
 ### Key Entities
 

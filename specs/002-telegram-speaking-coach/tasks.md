@@ -61,6 +61,20 @@
 - [X] T020 [P] Viết hướng dẫn cài từng bước trong `README.md`
 - [ ] T021 **(người học)** Cài thật theo mục C, D của `specs/002-telegram-speaking-coach/quickstart.md`
 
+## Phase 7: User Story 4 - Nút mở phiên (P2, thêm 2026-12-28)
+
+- [X] T022 [US4] Kiểm thử `/luyen`, `/link`, nút trong tin gọi dậy và khi thiếu trang `Links` trong `tests/core.test.js`
+- [X] T023 [US4] Đọc link, soạn nút và hai lệnh trong `apps-script/Core.gs`
+- [X] T024 [US4] Nối nút vào tin gửi, lưu link và thêm lệnh vào menu trong `apps-script/Main.gs`
+- [X] T025 [US4] Đưa lên bot, điền trang `Links`, thử lệnh thật
+- [ ] T026 [US4] **(người học)** Bấm nút trên điện thoại, xem có mở ứng dụng Claude không
+
+## Phase 8: Đếm ngược ngày thi (thêm 2026-12-28)
+
+- [X] T027 Kiểm thử `/thi` và dòng đếm ngược trong `tests/core.test.js`
+- [X] T028 Lệnh `/thi` và dòng trong tin gọi dậy trong `apps-script/Core.gs`, `apps-script/Main.gs`
+- [X] T029 Đưa lên bot và thử lệnh thật
+
 ## Dependencies
 
 - Phase 1 → Phase 2 → US1 → US2 → US3 → Polish. US2 và US3 dùng chung nhịp chạy của US1.

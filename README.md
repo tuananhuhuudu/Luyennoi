@@ -46,6 +46,10 @@ Mỗi trưa 12:00 bot gửi một câu bạn từng nói sai để sửa lại; 
 
 `/gio sang 06:00` để bot gọi dậy, 5 phút một lần, tối đa 12 lần, tới khi bạn nhắn `/day` hoặc nhắn gì đó; `/gio sang tat` để tắt.
 
+`/luyen` hiện nút mở thẳng từng phiên trên Claude; điền link vào trang `Links` của Sheet (cột `Phiên`, `Link`), hoặc đổi bằng `/link part2 https://claude.ai/chat/...`.
+
+`/thi thang 4 7.0` hoặc `/thi 15/04` để tin gọi dậy đếm ngược tới ngày thi; `/thi tat` để tắt.
+
 `/chuoi` xem chuỗi ngày học và phiên lâu chưa luyện; `/band` xem band và lỗi tháng này, bot tự gửi báo cáo tháng trước lúc 9:00 ngày 1.
 
 Gõ `/tuan` trong project Claude để có nhận xét cả tuần theo tiêu chí IELTS Speaking; bot gửi sang Telegram sau khoảng 2 phút.

@@ -3,10 +3,10 @@
 // Nối Core.gs với Google Sheet, trigger và Telegram.
 // Script Properties: TELEGRAM_TOKEN, TELEGRAM_CHAT_ID; tùy chọn NUDGE_TIME, DIGEST_TIME, WEEK_TIME, NUDGE_ON, QUIZ_TIME, QUIZ_ON, WAKE_TIME, WAKE_ON (đổi bằng lệnh /gio).
 
-// Chạy đầu tiên: tạo hai trang đúng cột, để dạng chữ cho Google không tự đổi ngày và số.
+// Chạy đầu tiên: tạo ba trang đúng cột, để dạng chữ cho Google không tự đổi ngày và số.
 function setupSheet() {
   const book = SpreadsheetApp.getActiveSpreadsheet();
-  [['Log', LOG_HEADERS], ['Advice', ADVICE_HEADERS]].forEach(function (x) {
+  [['Log', LOG_HEADERS], ['Advice', ADVICE_HEADERS], ['Links', LINK_HEADERS]].forEach(function (x) {
     const sheet = book.getSheetByName(x[0]) || book.insertSheet(x[0]);
     if (sheet.getLastRow() > 0 && !sameHeaders(sheet, x[1])) {
       throw new Error('Trang "' + x[0] + '" đã có dữ liệu với tiêu đề khác. Hãy đổi tên trang đó rồi chạy lại.');
@@ -40,13 +40,16 @@ function setup() {
   stop();
   ScriptApp.newTrigger('tick').timeBased().everyMinutes(1).create();
   callTelegram('setMyCommands', { commands: [
+    { command: 'luyen', description: 'Open a session in Claude' },
     { command: 'homnay', description: 'Today: mistakes and advice' },
     { command: 'tuannay', description: 'This week: summary' },
     { command: 'on', description: 'Review an old mistake' },
     { command: 'chuoi', description: 'Your streak and last practice dates' },
     { command: 'band', description: 'This month: band and mistakes' },
     { command: 'day', description: 'I am up, stop the wake-up call' },
-    { command: 'gio', description: 'See or change message times' }
+    { command: 'gio', description: 'See or change message times' },
+    { command: 'thi', description: 'Exam date and target band' },
+    { command: 'link', description: 'Change the link of a session' }
   ] });
 }
 
@@ -83,7 +86,7 @@ function tick() {
     props.setProperty('SEEN', JSON.stringify(plan.seen));
     plan.messages.forEach(function (m) {
       try {
-        if (m.text !== null) sendMessage(m.text);
+        if (m.text !== null) sendMessage(m.text, /^(wake|nudge):/.test(m.key) ? readLinks() : []);
         save(m.props || {});
         props.setProperty(m.key, '1');
       } catch (e) { failures.push(e.message); } // không đánh dấu, lần chạy sau gửi lại
@@ -117,11 +120,12 @@ function answerCommands(commands, x) {
   const batches = parseLog(x.log, x.now.date);
   commands.forEach(function (c) {
     try {
-      const change = timeCommand(c.text, x.config, x.now, x.all);
+      const change = timeCommand(c.text, x.config, x.now, x.all), practice = /^\/(luyen|link)\b/i.test(clean(c.text)) ? practiceCommand(c.text, readLinks()) : null;
       const awake = clean(c.text).toLowerCase().indexOf('/day') === 0 || (x.wokeUp && isAwake(c.text));
-      const answer = change || (awake && { props: {}, text: awakeMessage(batches, x.now.date) }) ||
+      const answer = change || practice || examCommand(c.text, x.now, x.all, batches) || (awake && { props: {}, text: awakeMessage(batches, x.now.date), links: readLinks() }) ||
         quizCommand(c.text, batches, x.all, x.now) || { props: {}, text: replyTo(c.text, batches, x.advice, x.now, x.config) };
-      sendMessage(answer.text);
+      if (answer.link) saveLink(answer.link);
+      sendMessage(answer.text, answer.links);
       x.save(answer.props);
       if (change) x.config = readConfig();
       x.props.setProperty('UPDATE_OFFSET', String(c.next));
@@ -228,6 +232,17 @@ function readRows(name, headers) {
   return last < 2 ? [] : sheet.getRange(2, 1, last - 1, headers.length).getDisplayValues();
 }
 
+// Thiếu trang "Links" hay trang bị hỏng thì tin vẫn gửi, chỉ không có nút.
+function readLinks() {
+  try { return parseLinks(readRows('Links', LINK_HEADERS)); } catch (e) { console.warn(e.message); return []; }
+}
+
+function saveLink(link) {
+  const at = readRows('Links', LINK_HEADERS).findIndex(function (r) { return clean(r[0]) === link.session; });
+  if (at < 0) throw new Error('Không thấy phiên trong trang "Links".');
+  SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Links').getRange(at + 2, 2, 1, 1).setValues([[link.url]]);
+}
+
 function readConfig() {
   const p = PropertiesService.getScriptProperties().getProperties();
   const config = {
@@ -242,11 +257,14 @@ function readConfig() {
   return config;
 }
 
-function sendMessage(text) {
+// links: các phiên cần nút mở; nút nằm dưới phần cuối của tin.
+function sendMessage(text, links) {
   const chatId = PropertiesService.getScriptProperties().getProperty('TELEGRAM_CHAT_ID');
   if (!chatId) throw new Error('Thiếu TELEGRAM_CHAT_ID trong Script Properties.');
-  splitMessage(text).forEach(function (part) {
-    callTelegram('sendMessage', { chat_id: chatId, text: part, disable_web_page_preview: true });
+  splitMessage(text).forEach(function (part, i, parts) {
+    const payload = { chat_id: chatId, text: part, disable_web_page_preview: true };
+    if (links && links.length && i === parts.length - 1) payload.reply_markup = { inline_keyboard: linkButtons(links) };
+    callTelegram('sendMessage', payload);
   });
 }
 

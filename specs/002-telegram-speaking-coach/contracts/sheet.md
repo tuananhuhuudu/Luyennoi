@@ -11,6 +11,12 @@ Dòng 1 là tiêu đề, đúng tên và thứ tự. Thời gian theo giờ Vi�
 ## Loại lỗi
 `Thì` · `Số ít/số nhiều` · `Mạo từ` · `Chủ ngữ-động từ` · `Thiếu động từ` · `Giới từ` · `Dùng từ` · `Trật tự từ` · `Diễn đạt` · `Khác`
 
+## Trang `Links`
+`Phiên | Link`
+
+- Mỗi phiên một dòng, theo thứ tự muốn thấy nút. Link dạng `https://claude.ai/chat/<mã>`; link khác bị bỏ qua.
+- Bot là nơi duy nhất ghi vào trang này (lệnh `/link`), hoặc người học sửa tay.
+
 ## Trang `Advice`
 `Loại | Ngày | Lời khuyên | Câu ví dụ`
 

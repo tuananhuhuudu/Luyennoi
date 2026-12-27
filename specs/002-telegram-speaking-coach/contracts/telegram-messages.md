@@ -8,8 +8,8 @@ Ngày có từ 2 phiên, tổng kết ngày và `/homnay` tách từng phiên v�
 |---|---|---|
 | Xác nhận | Lần lưu hợp lệ đã ổn định | phiên, số lỗi, số phút hoặc "no time given", tối đa 3 lỗi nên sửa trước, "Next time" |
 | Cảnh báo | Lần lưu có dòng sai | số dòng trong Sheet và chỗ sai |
-| Nhắc luyện | Từ giờ đã đặt (mặc định 20:30), chưa có lần lưu hôm nay | chuỗi ngày nếu có, phiên từ 3 ngày chưa luyện, một lỗi cũ nếu có |
-| Gọi dậy | Từ giờ đặt bằng `/gio sang`, 5 phút một lần, tối đa 12 lần; mặc định tắt | lần thứ mấy, cách tắt; dừng khi người học nhắn bất cứ gì |
+| Nhắc luyện | Từ giờ đã đặt (mặc định 20:30), chưa có lần lưu hôm nay | chuỗi ngày nếu có, phiên từ 3 ngày chưa luyện, một lỗi cũ nếu có, nút mở phiên |
+| Gọi dậy | Từ giờ đặt bằng `/gio sang`, 5 phút một lần, tối đa 12 lần; mặc định tắt | lần thứ mấy, cách tắt, nút mở phiên, dòng đếm ngược nếu đã đặt ngày thi; dừng khi người học nhắn bất cứ gì |
 | Tổng kết ngày | Từ giờ đã đặt (mặc định 22:00), thứ Hai đến thứ Bảy, có lần lưu | số phiên, phút, lỗi chính, lỗi nhiều phiên, từ mới, lời khuyên hoặc ghi chú chưa có |
 | Tổng kết tuần | Từ giờ đã đặt (mặc định 22:00) Chủ nhật | số liệu và so sánh tuần trước, lỗi lặp nhất kèm ví dụ, lời khuyên; tuần trống thì chỉ nhắc |
 | Nhận xét tuần | Có dòng "tuần" mới trong `Advice` (gõ `/tuan` trong Claude); trong 1 giờ trước tổng kết Chủ nhật thì đi cùng tổng kết tuần | như tổng kết tuần, kèm "🎓 Feedback" |
@@ -21,6 +21,9 @@ Ngày có từ 2 phiên, tổng kết ngày và `/homnay` tách từng phiên v�
 | `/chuoi` | như trên | chuỗi hiện tại, dài nhất, lần luyện gần nhất của từng phiên |
 | Band tháng | `/band`, hoặc 9:00 ngày 1 cho tháng trước | band theo tuần và theo phiên, lỗi mỗi lần lưu so với tháng trước |
 | `/gio` | như trên | giờ hiện tại và cách đổi; đổi thì báo giờ mới và gửi lại trong hôm nay nếu giờ đó chưa qua, sai thì báo lỗi và không đổi gì |
+| `/luyen`, `/luyen <tên phiên>` | như trên | mỗi phiên một nút mở thẳng Claude; không khớp tên thì hiện tất cả |
+| `/link <tên phiên> <link>` | như trên | báo đã đổi kèm nút để thử; sai thì báo lỗi và không đổi gì |
+| `/thi`, `/thi 15/04`, `/thi thang 4`, `/thi 7.0`, `/thi tat` | như trên | số ngày còn lại, mục tiêu, band hiện tại; mới biết tháng thì tính tới ngày 1 và nói rõ; sai thì báo lỗi và không đổi gì |
 | Lời khuyên ngày | Claude viết xong sau khi tổng kết ngày đã gửi | lời khuyên, gửi một lần |
 
 Khi trang `Advice` chưa có lời khuyên của Claude, dùng "Buổi sau cần cải thiện" của lần lưu mới nhất trong kì.

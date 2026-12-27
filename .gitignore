@@ -8,3 +8,7 @@ node_modules/
 
 # Trích từ buổi luyện thật, không đưa lên repo công khai
 specs/002-telegram-speaking-coach/reference-dialogues.md
+
+# Bản web: thư mục dựng ra
+web/dist/
+.vercel/

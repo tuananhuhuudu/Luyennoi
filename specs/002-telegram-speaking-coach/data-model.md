@@ -30,5 +30,7 @@ Khóa trong Script Properties, chỉ ghi sau khi Telegram nhận tin thành côn
 | `day:<ngày>` | Đã xử lý tổng kết ngày |
 | `week:<Chủ nhật>` | Đã gửi tổng kết tuần |
 
+`EXAM` = `{date, month, target}`: ngày thi, `month` là true khi mới biết tháng (`date` là ngày 1), band mục tiêu 4.0–9.0.
+
 ## Trạng thái một lần lưu
 `mới thấy` → `nội dung ổn định` → `đã xác nhận` hoặc `đã cảnh báo`. Dòng sai không được tính vào số liệu; sửa xong thì được tính ở tổng kết sau.

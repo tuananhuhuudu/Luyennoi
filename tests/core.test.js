@@ -134,12 +134,12 @@ test('tin dài được cắt trong giới hạn Telegram', () => {
   assert.match(text, /cut short\)$/);
 });
 
-function fakeGoogle(rows, clock) {
+function fakeGoogle(rows, clock, links) {
   const props = { TELEGRAM_TOKEN: 'SECRET', TELEGRAM_CHAT_ID: '1', START_DATE: '2026-12-26', QUIZ_ON: 'false' };
   const state = { props, sent: [], updates: [], mode: 'ok' };
   const sheet = (data) => ({
     getLastRow: () => data.length,
-    getRange: (r, c, n, w) => ({ getDisplayValues: () => data.slice(r - 1, r - 1 + n).map((x) => x.slice(0, w)) })
+    getRange: (r, c, n, w) => ({ getDisplayValues: () => data.slice(r - 1, r - 1 + n).map((x) => x.slice(0, w)), setValues: (v) => { data[r - 1][c - 1] = v[0][0]; } })
   });
   const app = load({
     LockService: { getScriptLock: () => ({ tryLock: () => true, waitLock() {}, releaseLock() {} }) },
@@ -149,7 +149,7 @@ function fakeGoogle(rows, clock) {
       getProperties: () => ({ ...props }), getProperty: (k) => props[k] ?? null,
       setProperty: (k, v) => { props[k] = v; }, deleteProperty: (k) => { delete props[k]; } }) },
     SpreadsheetApp: { getActiveSpreadsheet: () => ({
-      getSheetByName: (n) => sheet(n === 'Log' ? [[...core.LOG_HEADERS], ...rows] : [[...core.ADVICE_HEADERS]]) }) },
+      getSheetByName: (n) => n === 'Links' ? (links ? sheet(links) : null) : sheet(n === 'Log' ? [[...core.LOG_HEADERS], ...rows] : [[...core.ADVICE_HEADERS]]) }) },
     UrlFetchApp: { fetch: (url, o) => {
       if (state.mode === 'throw') throw new Error('failed ' + url);
       if (state.mode === 'ok' && url.endsWith('/getUpdates')) {
@@ -565,6 +565,87 @@ test('webhook: trả lời ngay, chặn sai mã và người lạ, không trả 
   assert.equal(state.sent.length, n + 1);
 });
 
+const SESSIONS = ['Luyện speaking with Claude', 'Luyện mô tả và so sánh đồ vật bằng tiếng Anh', 'Sửa bài speaking part 2 IELTS', 'Chữa speaking part 3 với Claude', 'Luyện thi IELTS 7.0 qua video'];
+const chat = (n) => 'https://claude.ai/chat/00000000-0000-4000-8000-00000000000' + n;
+const linkRows = () => SESSIONS.map((s, i) => [s, chat(i)]);
+
+test('chỉ nhận link của claude.ai và bỏ phần thừa sau link', () => {
+  assert.equal(core.claudeLink(' ' + chat(1) + '?utm=1#x '), chat(1));
+  for (const bad of ['http://claude.ai/chat/00000000-0000-4000-8000-000000000001', 'https://claude.ai.evil.com/chat/00000000-0000-4000-8000-000000000001', 'https://claude.ai/share/x', 'javascript:alert(1)', '', undefined]) assert.equal(core.claudeLink(bad), null);
+  assert.equal(core.parseLinks([['A', chat(1)], ['', chat(2)], ['B', 'x'], []]).length, 1);
+});
+
+test('/luyen ra nút từng phiên, lọc được theo tên quen miệng', () => {
+  const links = core.parseLinks(linkRows()), pick = (t) => core.practiceCommand(t, links).links.map((l) => SESSIONS.indexOf(l.session));
+  assert.equal(pick('/luyen').length, 5);
+  for (const [w, i] of [['part1', 0], ['miêu tả', 1], ['part2', 2], ['part 3', 3], ['youtube', 4]]) assert.deepEqual(pick('/luyen ' + w), [i]);
+  assert.equal(pick('/luyen zzz').length, 5);
+  assert.equal(core.practiceCommand('/luyen', []).links, undefined);
+  assert.equal(core.practiceCommand('/homnay', links), null);
+  assert.equal(JSON.stringify(core.linkButtons(links.slice(0, 1))), JSON.stringify([[{ text: '🎙 ' + SESSIONS[0], url: chat(0) }]]));
+});
+
+test('/link đổi đúng một phiên trong Sheet; sai thì không đổi gì', () => {
+  const links = [['Phiên', 'Link'], ...linkRows()], before = JSON.stringify(links);
+  const { app, state } = fakeGoogle([row('2026-12-26 21:00', 'A', plural)], { now: '2026-12-27 10:01' }, links);
+  Object.assign(state.props, { UPDATE_OFFSET: '5', WEBHOOK_KEY: 'k', 'day:2026-12-26': '1' });
+  let id = 5;
+  const post = (text) => { app.doPost({ parameter: { k: 'k' }, postData: { contents: JSON.stringify({ update_id: ++id, message: { chat: { id: 1 }, text } }) } }); return state.sent.at(-1); };
+  for (const t of ['/link', '/link part2', '/link part2 https://evil.com', '/link ' + chat(9), '/link zzz ' + chat(9), '/link speaking ' + chat(9)]) { assert.match(post(t).text, /Nothing was changed|Sessions with a link/); assert.equal(JSON.stringify(links), before); }
+  const ok = post('/link part2 ' + chat(9) + '?x=1');
+  assert.match(ok.text, /✅/); assert.equal(ok.reply_markup.inline_keyboard[0][0].url, chat(9));
+  assert.deepEqual(links.map((r) => r[1]), ['Link', chat(0), chat(1), chat(9), chat(3), chat(4)]);
+  assert.equal(post('/luyen').reply_markup.inline_keyboard.length, 5);
+  assert.equal(post('/homnay').reply_markup, undefined);
+});
+
+test('tin gọi dậy có nút; thiếu trang Links thì vẫn gửi, không có nút', () => {
+  for (const links of [[['Phiên', 'Link'], ...linkRows()], null, [['sai', 'cột']]]) {
+    const { app, state } = fakeGoogle([], { now: '2026-12-29 07:00' }, links);
+    Object.assign(state.props, { UPDATE_OFFSET: '1', WAKE_ON: 'true', WAKE_TIME: '07:00', START_DATE: '2026-12-29', 'week:2026-12-27': '1', 'day:2026-12-28': '1' });
+    const warn = console.warn; console.warn = () => {}; try { app.tick(); } finally { console.warn = warn; }
+    const m = state.sent.find((x) => /WAKE UP/.test(x.text));
+    assert.equal(m.reply_markup?.inline_keyboard.length, links?.length === 6 ? 5 : undefined);
+  }
+});
+
+test('tin gọi dậy có dòng đếm ngược ngày thi', () => {
+  const { app, state } = fakeGoogle([row('2026-12-28 21:00', 'A', plural)], { now: '2026-12-29 07:00' }, [['Phiên', 'Link'], ...linkRows()]);
+  Object.assign(state.props, { UPDATE_OFFSET: '1', WAKE_ON: 'true', WAKE_TIME: '07:00', START_DATE: '2026-12-29', EXAM: '{"date":"2027-04-01","month":true,"target":7}' });
+  app.tick();
+  const m = state.sent.find((x) => /WAKE UP/.test(x.text));
+  assert.match(m.text, /93 days to April\. 🎯 Target 7\.0, now about 6\.0/);
+  assert.equal(m.reply_markup.inline_keyboard.length, 5);
+});
+
+test('câu động lực dùng đúng band mục tiêu', () => {
+  const all = { EXAM: '{"target":7.5}' };
+  assert.equal(core.pickLine(['a {band}.'], '2026-12-28', 3, all), 'a 7.5.');
+  assert.equal(core.pickLine(['a {band}.'], '2026-12-28'), 'a 7.0.');
+  for (let i = 0; i < 12; i++) {
+    const date = core.addDays('2026-12-28', i);
+    assert.doesNotMatch(core.nudgeMessage([], date, all), /\{band\}|7\.0/);
+    for (const m of plan({ now: { date, time: '07:00' }, sent: all, config: { ...config, wakeOn: true, wakeTime: '06:0' + i % 6 } }).messages) assert.doesNotMatch(m.text || '', /\{band\}|7\.0/);
+  }
+});
+
+test('/thi: ngày, tháng, mục tiêu, tắt và nhập sai', () => {
+  const now = { date: '2026-12-28', time: '10:00' };
+  const ask = (t, all = {}) => core.examCommand(t, now, all, []);
+  const exam = (t, all) => JSON.parse(ask(t, all).props.EXAM);
+  assert.deepEqual(exam('/thi tháng 4 7.0'), { date: '2027-04-01', month: true, target: 7 });
+  assert.deepEqual(exam('/thi 04/2027'), { date: '2027-04-01', month: true });
+  assert.deepEqual(exam('/thi 17/4', { EXAM: '{"date":"2027-04-01","month":true,"target":7}' }), { date: '2027-04-17', month: false, target: 7 });
+  assert.equal(exam('/thi 30/12').date, '2026-12-30');
+  assert.deepEqual(exam('/thi 6,5'), { target: 6.5 });
+  for (const t of ['31/04', '4', 'abc', '01/01/2020', '13/2027', 'thang 13', '9.5', '20:00', '15/04 zzz']) assert.equal(ask('/thi ' + t).props.EXAM, undefined, t);
+  assert.equal(ask('/thi tat').props.EXAM, null);
+  assert.equal(ask('/homnay'), null);
+  assert.match(core.examLine({ EXAM: '{"date":"2026-12-28"}' }, [], now.date), /Exam day/);
+  assert.equal(core.examLine({ EXAM: '{"date":"2026-12-27"}' }, [], now.date), null);
+  assert.equal(core.examLine({}, [], now.date), null);
+});
+
 test('mọi tin gửi đi đều bằng tiếng Anh', () => {
   const log = [row('2026-12-22 10:00', 'S1', { ...plural, topic: 'music' }), row('2026-12-26 09:00', 'S1', { ...tense, topic: 'music', min: '' }),
     row('2026-12-26 10:00', 'S2', { ...plural, part: 'Tự do', topic: 'music', phrases: 'swamped' }), row('2026-12-25 23:00', 'S1', { topic: 'music' })];
@@ -575,6 +656,9 @@ test('mọi tin gửi đi đều bằng tiếng Anh', () => {
   ['/homnay', '/homnay zzz', '/tuannay', 'hi', '/band', '/chuoi'].forEach((c) => texts.push(core.replyTo(c, b, [], now, config), core.replyTo(c, b, [], { date: '2026-12-28', time: '10:00' }, config)));
   ['/gio', '/gio ngay', '/gio x 21:00', '/gio ngay 99', '/gio ngay 08:00', '/gio ngay 20:00', '/gio ngay 21:00', '/gio nhac 09:00', '/gio sang 06:00 on 12:00', '/gio tuan 20:00', '/gio sang tat']
     .forEach((c) => texts.push(core.timeCommand(c, config, now, {}).text));
+  const two = [{ session: 'S1', url: chat(1), topic: '', part: '' }, { session: 'S2', url: chat(2), topic: '', part: '' }];
+  ['/luyen', '/luyen s1', '/luyen zzz', '/link', '/link s1', '/link s ' + chat(3), '/link s1 ' + chat(3), '/link ' + chat(3)].forEach((c) => [two, []].forEach((l) => texts.push(core.practiceCommand(c, l).text)));
+  ['/thi', '/thi thang 4 7.0', '/thi 15/04', '/thi 7.0', '/thi x', '/thi tat'].forEach((c) => texts.push(core.examCommand(c, now, {}, b).text));
   const all = {}, say = (t) => { const r = core.quizCommand(t, b, all, now); if (r) { Object.assign(all, r.props); texts.push(r.text); } };
   ['/dapan', '/on', '/dung', 'wrong one', '/dung', '/dung', '/on', '/dapan', '/on', '/bo', '/on', '/on'].forEach(say);
   assert.match(core.batchMessage(one[0]), /Free talk/);
