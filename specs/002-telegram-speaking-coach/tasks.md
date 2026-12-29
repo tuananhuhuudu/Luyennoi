@@ -75,6 +75,23 @@
 - [X] T028 Lệnh `/thi` và dòng trong tin gọi dậy trong `apps-script/Core.gs`, `apps-script/Main.gs`
 - [X] T029 Đưa lên bot và thử lệnh thật
 
+## Phase 9: User Story 5 và tin của ngày chưa học (thêm 2026-12-29)
+
+- [X] T030 [US5] Kiểm thử sáu phiên, `part1` ra hai phiên, tin 22:00 của ngày trống trong `tests/core.test.js`
+- [X] T031 [US5] Tên gọi tắt và tin của ngày trống trong `apps-script/Core.gs`, nút trong `apps-script/Main.gs`
+- [X] T032 [US5] Tên thứ sáu, cách chấm và lưu bù hôm qua trong `claude/project-instructions.md`
+- [X] T033 [US5] Đưa lên bot, thêm dòng ở trang `Links`, cập nhật hướng dẫn trên claude.ai, thử `/luyen`
+- [X] T034 [US5] Chuyển phiên mới vào project "Ielts Speaking"
+- [ ] T035 [US5] **(người học)** Lưu một buổi thật ở phiên mới
+
+## Phase 10: Số phút ước lượng (thêm 2026-12-29)
+
+- [X] T036 [US1] Kiểm thử ô `~N`, tổng có và không có số ước lượng trong `tests/core.test.js`
+- [X] T037 [US1] Đọc `~N` và hiện `~` trong `apps-script/Core.gs`
+- [X] T038 [US1] Quy tắc ước lượng trong `claude/project-instructions.md`
+- [X] T039 [US1] Đưa lên bot và claude.ai
+- [ ] T040 [US1] **(người học)** Lưu một buổi giọng nói thật, so số phút với đồng hồ
+
 ## Dependencies
 
 - Phase 1 → Phase 2 → US1 → US2 → US3 → Polish. US2 và US3 dùng chung nhịp chạy của US1.

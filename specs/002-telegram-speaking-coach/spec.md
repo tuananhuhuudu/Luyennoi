@@ -29,6 +29,8 @@ Luyện xong, người học nói "Save my session, 30 minutes" ngay trong đo�
 3. **Given** một dòng thiếu ngày hoặc có điểm ngoài khoảng 0–9, **When** hệ thống đọc nhật ký, **Then** Telegram gửi cảnh báo nêu dòng và chỗ sai, và dòng đó không được tính vào số liệu.
 4. **Given** đã lưu phần đầu của một đoạn chat, **When** luyện tiếp rồi lưu lần nữa, **Then** chỉ phần mới được ghi.
 5. **Given** người học báo nghỉ mà chưa lưu, **When** Claude trả lời, **Then** Claude hỏi có muốn lưu trước không.
+6. **Given** buổi luyện bằng giọng nói không có mốc giờ và người học không nói số phút, **When** lưu, **Then** nhật ký ghi số phút ước lượng dạng `~10`, Claude không hỏi lại, và mọi tin Telegram có số đó đều hiện dấu `~`. *(thêm 2026-12-29)*
+7. **Given** trong ngày có một lần lưu 20 phút và một lần `~10`, **When** nhận tổng kết, **Then** tổng ghi `~30 minutes`.
 
 ---
 
@@ -45,7 +47,8 @@ Mỗi tối, người học nhận một tin gộp tất cả phiên trong ngày
 1. **Given** hôm nay có 4 lần lưu từ 4 phiên với tổng 65 phút, **When** đến 22:00, **Then** người học nhận một tin ghi 4 phiên, 65 phút, lỗi chính, lỗi gặp ở nhiều phiên và một lời khuyên.
 2. **Given** đến 20:30 chưa có lần lưu nào trong ngày, **When** hệ thống kiểm tra, **Then** người học nhận một lời nhắc kèm một lỗi cũ để ôn, nếu đã có lỗi trong nhật ký.
 3. **Given** lời khuyên chưa được viết kịp, **When** đến 22:00, **Then** tin vẫn được gửi với đủ số liệu và ghi rõ là chưa có lời khuyên.
-4. **Given** cả ngày không có lần lưu nào, **When** đến 22:00, **Then** không gửi tổng kết ngày.
+4. **Given** cả ngày (thứ Hai đến thứ Bảy) không có lần lưu nào, **When** đến 22:00, **Then** người học nhận một tin ngắn: hôm nay chưa lưu gì, chuỗi ngày đang có, thời gian còn lại tới nửa đêm, và nút mở từng phiên. *(đổi 2026-12-29: trước đây bot im lặng nên không phân biệt được với bot hỏng)*
+5. **Given** máy chủ chạy bù sau nửa đêm, **When** hôm qua không có lần lưu nào, **Then** không gửi tin đó cho hôm qua.
 
 ---
 
@@ -59,10 +62,27 @@ Người học muốn luyện thì bấm nút trong Telegram và vào thẳng ph
 
 **Acceptance Scenarios**:
 
-1. **Given** năm phiên đã có link, **When** nhắn `/luyen`, **Then** thấy năm nút và nút nào mở đúng phiên đó.
+1. **Given** các phiên đã có link, **When** nhắn `/luyen`, **Then** thấy đủ một nút cho mỗi phiên và nút nào mở đúng phiên đó.
 2. **Given** nhắn `/luyen youtube`, **When** bot trả lời, **Then** chỉ có nút của phiên khớp tên.
-3. **Given** tin gọi dậy hoặc nhắc luyện, **When** tin tới, **Then** có sẵn các nút bên dưới.
+3. **Given** tin gọi dậy, nhắc luyện hoặc tin 22:00 của ngày chưa học, **When** tin tới, **Then** có sẵn các nút bên dưới.
 4. **Given** người học mở phiên mới, **When** nhắn `/link part2 <link>`, **Then** chỉ link của phiên đó đổi; link sai hoặc tên không rõ thì không đổi gì.
+
+---
+
+### User Story 5 - Thêm một phiên luyện mới (Priority: P2, thêm 2026-12-29)
+
+Người học mở thêm phiên "IELTS Speaking practice" (hỏi Part 1 theo chủ đề, sửa từng câu, cho bản band 7 rồi nói lại). Phiên này phải lưu được, có nút mở và có nhận xét như các phiên cũ.
+
+**Why this priority**: Phiên nằm ngoài project thì không có lệnh lưu, nên luyện xong vẫn bị tính là chưa học.
+
+**Independent Test**: Lưu một buổi ở phiên mới, kiểm tra tên trong nhật ký, tin xác nhận và nút trong `/luyen`.
+
+**Acceptance Scenarios**:
+
+1. **Given** phiên mới đã nằm trong project, **When** nói "Save my session", **Then** nhật ký ghi đúng tên "IELTS Speaking practice", không lẫn với "Luyện speaking with Claude".
+2. **Given** trang `Links` có sáu phiên, **When** nhắn `/luyen`, **Then** thấy sáu nút.
+3. **Given** hai phiên cùng luyện Part 1, **When** nhắn `/luyen part1` hoặc `/homnay part1`, **Then** kết quả gồm cả hai; nhắn `practice` hoặc `claude` thì chỉ ra một phiên.
+4. **Given** buổi luyện qua nửa đêm hoặc quên lưu hôm qua, **When** nói "Save yesterday's session", **Then** chỉ tin của hôm qua được ghi, với ngày giờ của tin cuối hôm qua.
 
 ---
 
@@ -83,7 +103,7 @@ Tối Chủ nhật, người học nhận tổng kết tuần: số phiên, số
 ### Edge Cases
 
 - Người học tắt ngang, không nói câu lệnh: phiên đó không có trong nhật ký; lần sau có thể yêu cầu lưu bù trong cùng đoạn chat.
-- Nói câu lệnh mà không kèm số phút: Claude hỏi lại một lần; không trả lời thì để trống và tổng kết ghi "chưa rõ thời lượng".
+- Nói câu lệnh mà không kèm số phút: Claude cộng từ các mốc giờ; không có mốc thì ước lượng từ số lượt nói và ghi kèm dấu `~`. Ô trống chỉ còn khi không đủ dữ liệu, và tổng kết ghi "chưa rõ thời lượng".
 - Phiên không có lỗi: vẫn có một dòng để tính phiên và số phút.
 - Một lần lưu có nhiều dòng lỗi: số phút và điểm chỉ được tính một lần.
 - Lưu sau 22:00: tính đúng ngày luyện trong số liệu tuần và được nhắc tới trong tổng kết ngày hôm sau.
@@ -106,7 +126,7 @@ Tối Chủ nhật, người học nhận tổng kết tuần: số phiên, số
 - **FR-007**: Hệ thống MUST gộp mọi phiên trong ngày vào một tin tổng kết lúc 22:00, gồm số phiên, số phút, lỗi chính, lỗi gặp ở nhiều phiên, từ mới và một lời khuyên.
 - **FR-008**: Hệ thống MUST nhắc luyện lúc 20:30 nếu trong ngày chưa có lần lưu nào.
 - **FR-009**: Hệ thống MUST gửi tổng kết tuần lúc 22:00 Chủ nhật, từ thứ Hai đến Chủ nhật, gồm so sánh với tuần trước và tối đa 3 việc cần làm; tin này thay cho tổng kết ngày Chủ nhật.
-- **FR-010**: Mọi con số trong tổng kết MUST được tính trực tiếp từ nhật ký, không do AI ước lượng.
+- **FR-010**: Mọi con số trong tổng kết MUST được tính trực tiếp từ nhật ký. Số phút và band do Claude ghi có thể là ước lượng; số phút ước lượng MUST có dấu `~` (FR-023).
 - **FR-011**: Lời khuyên MUST do Claude viết dựa trên nhật ký, và dẫn ít nhất một câu người học đã nói.
 - **FR-012**: Thiếu lời khuyên MUST NOT làm chậm hay chặn việc gửi số liệu.
 - **FR-013**: Lời khuyên và số liệu MUST hiện đầy đủ trong Telegram, không đòi hỏi mở nhật ký.
@@ -116,6 +136,10 @@ Tối Chủ nhật, người học nhận tổng kết tuần: số phiên, số
 - **FR-017**: Người học MUST mở được từng phiên trên Claude bằng một lần bấm trong Telegram, và đổi được link ngay trong Telegram.
 - **FR-018**: Hệ thống MUST chỉ nhận link tới claude.ai; link MUST NOT nằm trong kho mã; thiếu link MUST NOT chặn tin nào.
 - **FR-019**: Người học MUST đặt được ngày thi (hoặc chỉ tháng thi) và band mục tiêu trong Telegram; khi đã đặt, tin gọi dậy MUST có số ngày còn lại, mục tiêu và band trung bình 30 ngày qua; qua ngày thi thì dòng này tự mất.
+- **FR-020**: Từ thứ Hai đến thứ Bảy, tối nào hệ thống cũng MUST gửi một tin vào giờ tổng kết ngày; ngày chưa có lần lưu thì tin nêu chuỗi ngày và thời gian còn lại, không nhận xét kĩ năng.
+- **FR-021**: Thêm phiên mới MUST chỉ cần đưa phiên vào project, thêm tên vào hướng dẫn và thêm một dòng ở trang `Links`.
+- **FR-022**: Người học MUST lưu bù được buổi của hôm qua, và buổi đó MUST được tính vào ngày hôm qua.
+- **FR-023**: Số phút của mỗi lần lưu MUST lấy theo thứ tự: người học nói; cộng từ mốc giờ; ước lượng từ số lượt nói. Số ước lượng MUST ghi dạng `~N`, và tổng có ít nhất một số ước lượng MUST hiện `~`.
 
 ### Key Entities
 
@@ -141,7 +165,7 @@ Tối Chủ nhật, người học nhận tổng kết tuần: số phiên, số
 - Chỉ phục vụ một người dùng là chủ dự án, giờ Việt Nam.
 - Luyện nói vẫn diễn ra trên Claude; luyện nói trong Telegram được để dành, xem [later-telegram-voice-bot.md](./later-telegram-voice-bot.md).
 - Các phiên luyện nằm trong cùng một project để dùng chung hướng dẫn. "Luyện thi IELTS 7.0 qua video" cần được kiểm tra lại.
-- Không phải ngày nào cũng luyện đủ 5 phiên, nên tổng kết chỉ liệt kê phiên đã lưu và không nhắc phiên thiếu.
+- Không phải ngày nào cũng luyện đủ các phiên, nên tổng kết chỉ liệt kê phiên đã lưu và không nhắc phiên thiếu.
 - Điểm ước lượng do Claude đưa ra, chỉ để tham khảo.
 - **Chưa kiểm chứng**: Claude ghi được vào Google Sheet khi đang ở chế độ giọng nói. Nếu không được, cần đổi cách ghi trước khi làm phần còn lại.
 - **Chưa kiểm chứng**: gói Claude của người học có tác vụ hẹn giờ đọc và ghi được Google Sheet. Nếu không có, tổng kết vẫn gửi số liệu nhưng không có lời khuyên mới.

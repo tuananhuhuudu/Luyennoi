@@ -27,3 +27,9 @@
 
 ## 6. Bí mật
 - **Decision**: Token và chat id nằm trong Script Properties. Không ghi vào Sheet, kho mã hay log.
+
+## 7. Số phút khi luyện bằng giọng nói (2026-12-29)
+- **Quan sát**: Một buổi giọng nói thật không có mốc 🕘 nào; Claude chỉ dùng đồng hồ lúc lưu, nên ô số phút bị trống.
+- **Decision**: Không có mốc thì ước lượng theo lượt: 0,5 phút cho mỗi lượt trả lời ngắn, 2 phút cho mỗi lượt nói dài (đã gồm lời Claude), ghi `~N`.
+- **Rationale**: Claude không thấy giờ gửi của từng tin. Đếm lượt thì làm được ở mọi chế độ; dấu `~` giữ cho số ước lượng không lẫn với số đo.
+- **Chưa kiểm chứng**: hai hệ số trên chưa đo với buổi thật có bấm giờ; chỉnh lại sau vài buổi.

@@ -9,6 +9,7 @@ Các dòng `Log` có cùng **Lưu lúc** và **Phiên**.
 | session | chữ | Bắt buộc |
 | part, topic | chữ | Có thể "không rõ" |
 | minutes | số | 1–300 hoặc trống; tính một lần mỗi lần lưu |
+| aboutMinutes | đúng/sai | Đúng khi ô ghi `~N` |
 | band | số | 0–9 hoặc trống; tính một lần mỗi lần lưu |
 | phrases | danh sách | Ngăn cách bằng `;` |
 | nextFocus | chữ | Có thể trống |
@@ -27,7 +28,7 @@ Khóa trong Script Properties, chỉ ghi sau khi Telegram nhận tin thành côn
 |---|---|
 | `batch:<savedAt>\|<session>` | Đã xác nhận hoặc cảnh báo |
 | `nudge:<ngày>` | Đã xử lý lời nhắc |
-| `day:<ngày>` | Đã xử lý tổng kết ngày |
+| `day:<ngày>` | Đã xử lý tổng kết ngày, gồm cả tin của ngày chưa học |
 | `week:<Chủ nhật>` | Đã gửi tổng kết tuần |
 
 `EXAM` = `{date, month, target}`: ngày thi, `month` là true khi mới biết tháng (`date` là ngày 1), band mục tiêu 4.0–9.0.

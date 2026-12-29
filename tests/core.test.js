@@ -98,8 +98,48 @@ test('tổng kết ngày gộp 4 phiên, 65 phút, lỗi nhiều phiên và lờ
   assert.doesNotMatch(find(plan({ log, now, advice: fake }), 'day:2026-12-26').text, /câu bịa/);
 });
 
-test('ngày trống được đánh dấu nhưng không gửi', () => {
-  assert.equal(find(plan({ now: { date: '2026-12-26', time: '22:00' } }), 'day:2026-12-26').text, null);
+test('số phút ước lượng "~N" được nhận và luôn hiện dấu ~', () => {
+  const parse = (...m) => core.parseLog(m.map((min, i) => row(`2026-12-26 1${i}:00`, 'S' + i, { ...plural, min })), '2026-12-26');
+  const day = (...m) => core.dayMessage('2026-12-26', parse(...m), [], config).split('\n')[0];
+  assert.match(core.batchMessage(parse('~12')[0]), /⏱ ~12 minutes/);
+  assert.match(core.batchMessage(parse('12')[0]), /⏱ 12 minutes/);
+  assert.match(core.batchMessage(parse('~ 1')[0]), /⏱ ~1 minute\b/);
+  assert.match(day('20', '~10'), /2 sessions, ~30 minutes$/);
+  assert.match(day('20', '10'), /2 sessions, 30 minutes$/);
+  assert.match(day('~10', ''), /~10 minutes, 1 save with no time given$/);
+  assert.match(core.weekMessage('2026-12-27', parse('20', '~10'), []), /~30 minutes/);
+  for (const bad of ['~', '~0', '~301', '~~5', '5~', '~abc']) assert.equal(parse(bad)[0].problems.length, 1, bad);
+});
+
+test('ngày chưa học vẫn có tin lúc tổng kết; hôm qua trống thì không gửi bù; Chủ nhật chỉ có tổng kết tuần', () => {
+  const at = (date, time, log = []) => plan({ log, now: { date, time } }), k = 'day:2026-12-26';
+  const m = find(at('2026-12-26', '22:00'), k);
+  assert.match(m.text, /No session saved today[\s\S]*About 2 hours left today/); assert.equal(m.buttons, true);
+  const old = [row('2026-12-24 21:00', 'A', plural), row('2026-12-25 21:00', 'A', plural)];
+  assert.match(find(at('2026-12-26', '22:00', old), k).text, /About 2 hours left to save your 2-day streak/);
+  assert.match(find(at('2026-12-26', '23:58', old), k).text, /🔥 2 minutes left/);
+  assert.match(find(at('2026-12-26', '23:59', old), k).text, /🔥 1 minute left/);
+  assert.equal(find(at('2026-12-26', '21:59', old), k), undefined);
+  assert.equal(find(at('2026-12-27', '00:02', old), k).text, null);
+  assert.equal(find(at('2026-12-27', '22:00', old), 'day:2026-12-27'), undefined);
+  const full = find(at('2026-12-26', '22:00', [row('2026-12-26 20:00', 'A', plural)]), k);
+  assert.match(full.text, /📅 26\/12/); assert.equal(full.buttons, false);
+});
+
+test('tin của ngày chưa học có nút và chỉ gửi một lần', () => {
+  const { app, state } = fakeGoogle([], { now: '2026-12-29 22:00' }, [['Phiên', 'Link'], ...linkRows()]);
+  Object.assign(state.props, { UPDATE_OFFSET: '1', NUDGE_ON: 'false', QUIZ_ON: 'false', START_DATE: '2026-12-29' });
+  app.tick(); app.tick();
+  const sent = state.sent.filter((m) => /No session saved today/.test(m.text));
+  assert.equal(sent.length, 1); assert.equal(sent[0].reply_markup.inline_keyboard.length, 5);
+});
+
+test('phiên thứ sáu: part1 ra hai phiên, các tên khác ra một', () => {
+  const names = [...SESSIONS, 'IELTS Speaking practice'], links = names.map((session, i) => ({ session, url: chat(i), topic: '', part: '' }));
+  const pick = (w) => core.practiceCommand('/luyen ' + w, links).links.map((l) => names.indexOf(l.session));
+  for (const [w, want] of [['', [0, 1, 2, 3, 4, 5]], ['part1', [0, 5]], ['part 1', [0, 5]], ['practice', [5]], ['claude', [0]], ['part2', [2]], ['part3', [3]], ['youtube', [4]], ['mô tả', [1]]]) assert.deepEqual([...pick(w)], want, w);
+  assert.match(core.practiceCommand('/link part1 ' + chat(9), links).text, /more than one session/);
+  assert.equal(core.practiceCommand('/link practice ' + chat(9), links).link.session, 'IELTS Speaking practice');
 });
 
 test('gửi bù tổng kết hôm qua, không gửi cho ngày trước khi cài', () => {
@@ -652,7 +692,7 @@ test('mọi tin gửi đi đều bằng tiếng Anh', () => {
   const b = core.parseLog(log, '2026-12-26'), now = { date: '2026-12-26', time: '10:00' }, one = b.filter((x) => x.session === 'S2');
   const texts = [core.batchMessage(b[0]), core.dayMessage('2026-12-26', b, [], config), core.dayMessage('2026-12-26', one, [], config), core.weekMessage('2026-12-27', b, []),
     core.weekMessage('2026-12-27', [], []), core.bandMessage('2026-12-26', b), core.bandMessage('2026-12-26', []), core.streakMessage(b, now.date), core.streakMessage([], now.date),
-    core.streakMessage(b, '2027-01-20'), core.nudgeMessage(b, '2026-12-30'), core.nudgeMessage([], now.date), core.awakeMessage(b, '2026-12-27')];
+    core.streakMessage(b, '2027-01-20'), core.nudgeMessage(b, '2026-12-30'), core.nudgeMessage([], now.date), core.emptyDayMessage([], now), core.emptyDayMessage(b, { date: '2026-12-27', time: '23:59' }), core.awakeMessage(b, '2026-12-27')];
   ['/homnay', '/homnay zzz', '/tuannay', 'hi', '/band', '/chuoi'].forEach((c) => texts.push(core.replyTo(c, b, [], now, config), core.replyTo(c, b, [], { date: '2026-12-28', time: '10:00' }, config)));
   ['/gio', '/gio ngay', '/gio x 21:00', '/gio ngay 99', '/gio ngay 08:00', '/gio ngay 20:00', '/gio ngay 21:00', '/gio nhac 09:00', '/gio sang 06:00 on 12:00', '/gio tuan 20:00', '/gio sang tat']
     .forEach((c) => texts.push(core.timeCommand(c, config, now, {}).text));

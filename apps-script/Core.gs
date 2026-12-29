@@ -71,7 +71,7 @@ function parseRow(cells, rowNumber, today) {
   if (!moment || !moment.time) problems.push('"Lưu lúc" (saved at) is missing or invalid');
   else if (moment.date > addDays(today, 1)) problems.push('"Lưu lúc" (saved at) is in the future');
   if (!c[1]) problems.push('the session name is missing');
-  const minutes = parseNumber(c[4]);
+  const about = /^~\s*\d/.test(c[4]), minutes = parseNumber(c[4].replace(/^~\s*(?=\d)/, '')); // "~12" là số phút ước lượng
   if (minutes.bad || (minutes.value !== null && (minutes.value < 1 || minutes.value > 300))) {
     problems.push('minutes "' + c[4] + '" is not valid');
   }
@@ -87,7 +87,7 @@ function parseRow(cells, rowNumber, today) {
   }
   return {
     row: rowNumber, moment: moment, session: c[1], part: c[2], topic: c[3],
-    minutes: minutes.value, band: band.value, nextFocus: c[10],
+    minutes: minutes.value, aboutMinutes: about, band: band.value, nextFocus: c[10],
     phrases: c[9].split(';').map(clean).filter(String),
     mistake: c[6] ? { said: c[6], correct: c[7], type: type } : null,
     problems: problems, raw: c
@@ -107,7 +107,7 @@ function parseLog(rows, today) {
     if (!b) {
       b = byKey['k' + key] = {
         key: key, date: r.moment ? r.moment.date : null, time: r.moment ? r.moment.time : null,
-        session: r.session, part: r.part, topic: r.topic, minutes: null, band: null,
+        session: r.session, part: r.part, topic: r.topic, minutes: null, aboutMinutes: false, band: null,
         nextFocus: '', phrases: [], mistakes: [], problems: [], validRows: 0, raw: []
       };
       batches.push(b);
@@ -115,7 +115,7 @@ function parseLog(rows, today) {
     b.raw.push(r.raw);
     if (r.problems.length) { b.problems.push({ row: r.row, text: r.problems.join('; ') }); return; }
     b.validRows++;
-    if (b.minutes === null) b.minutes = r.minutes;
+    if (b.minutes === null) { b.minutes = r.minutes; b.aboutMinutes = r.aboutMinutes; }
     if (b.band === null) b.band = r.band;
     if (!b.nextFocus) b.nextFocus = r.nextFocus;
     r.phrases.forEach(function (p) { if (b.phrases.indexOf(p) < 0) b.phrases.push(p); });
@@ -142,10 +142,10 @@ function summarize(batches) {
   const types = {};
   const phrases = [];
   const bands = [];
-  let minutes = 0, unknownMinutes = 0;
+  let minutes = 0, unknownMinutes = 0, about = false;
   batches.forEach(function (b) {
     sessions[b.date + '|' + b.session] = true;
-    if (b.minutes === null) unknownMinutes++; else minutes += b.minutes;
+    if (b.minutes === null) unknownMinutes++; else { minutes += b.minutes; about = about || !!b.aboutMinutes; }
     if (b.band !== null) bands.push(b.band);
     b.phrases.forEach(function (p) { if (phrases.indexOf(p) < 0) phrases.push(p); });
     b.mistakes.forEach(function (m) {
@@ -156,7 +156,7 @@ function summarize(batches) {
     });
   });
   return {
-    sessions: Object.keys(sessions).length, minutes: minutes, unknownMinutes: unknownMinutes,
+    sessions: Object.keys(sessions).length, minutes: minutes, aboutMinutes: about, unknownMinutes: unknownMinutes,
     band: bands.length ? bands.reduce(function (a, x) { return a + x; }, 0) / bands.length : null,
     phrases: phrases,
     types: Object.keys(types).map(function (k) { return types[k]; })
@@ -199,8 +199,9 @@ function wrongRight(m) { return '❌ ' + clip(m.said, 140) + '\n✅ ' + clip(m.c
 function mistakeText(m) { return typeLabel(m.type) + '\n' + wrongRight(m) + '\n'; }
 
 function minutesText(s) {
-  if (!s.unknownMinutes) return many(s.minutes, 'minute');
-  return (s.minutes ? many(s.minutes, 'minute') + ', ' : '') + many(s.unknownMinutes, 'save') + ' with no time given';
+  const known = (s.aboutMinutes ? '~' : '') + many(s.minutes, 'minute');
+  if (!s.unknownMinutes) return known;
+  return (s.minutes ? known + ', ' : '') + many(s.unknownMinutes, 'save') + ' with no time given';
 }
 
 function bandText(band) { return band === null ? 'n/a' : band.toFixed(1); }
@@ -216,7 +217,7 @@ function batchMessage(b) {
   if (b.validRows) {
     lines.push('✅ Saved: ' + b.session + (b.part ? ', ' + partName(b.part) : ''));
     lines.push('🛠 ' + many(b.mistakes.length, 'mistake') + '  ⏱ ' +
-      (b.minutes === null ? 'no time given' : many(b.minutes, 'minute')) +
+      (b.minutes === null ? 'no time given' : (b.aboutMinutes ? '~' : '') + many(b.minutes, 'minute')) +
       (b.band === null ? '' : '  🎯 band ' + b.band.toFixed(1)));
     const kinds = [];
     const top = b.mistakes.filter(function (m) {
@@ -316,6 +317,15 @@ function bandMessage(date, batches) {
     });
   if (month.length < 4) lines.push('', 'ℹ️ Only ' + many(month.length, 'save') + ' so far, so treat this as a rough guide.');
   return finish(lines);
+}
+
+// Giờ tổng kết mà cả ngày chưa lưu gì: vẫn nhắn, để im lặng không bị hiểu là bot hỏng.
+function emptyDayMessage(batches, now) {
+  const streak = streaks(batches, now.date).now, left = 24 * 60 - minuteOf(now.time);
+  const time = left >= 60 ? 'About ' + many(Math.round(left / 60), 'hour') : many(left, 'minute');
+  return finish(['📭 No session saved today.',
+    streak ? '🔥 ' + time + ' left to save your ' + streak + '-day streak!' : '🌱 ' + time + ' left today. One short session starts a new streak.',
+    '', '💾 Already practised? Say "Save my session" in that chat.', '🎙 Not yet? Tap a session and answer 3 questions.']);
 }
 
 function nudgeMessage(batches, today, all) {
@@ -585,14 +595,16 @@ function awakeMessage(batches, today) {
 
 // "/homnay youtube": chỉ lấy phiên có chữ đó trong tên, không có thì tìm trong chủ đề và Part.
 // Cách gọi quen miệng → chữ có trong tên phiên.
-const SESSION_ALIASES = { part1: 'withclaude', youtube: 'video', yotube: 'video', claude: 'withclaude', mieuta: 'mota', dovat: 'mota' };
+const SESSION_ALIASES = { part1: 'withclaude|speakingpractice', youtube: 'video', yotube: 'video', claude: 'withclaude', mieuta: 'mota', dovat: 'mota' };
 
 function pickSessions(batches, words) {
   const key = function (s) { return plain(s).replace(/\s+/g, ''); }, typed = key(words);
   const alias = Object.prototype.hasOwnProperty.call(SESSION_ALIASES, typed) ? SESSION_ALIASES[typed] : typed;
-  const want = batches.some(function (b) { return key(b.session).indexOf(alias) >= 0; }) ? alias : typed;
-  const byName = batches.filter(function (b) { return key(b.session).indexOf(want) >= 0; });
-  return byName.length ? byName : batches.filter(function (b) { return key(b.topic + '|' + b.part).indexOf(want) >= 0; });
+  const named = function (want) {
+    return batches.filter(function (b) { return want.split('|').some(function (w) { return key(b.session).indexOf(w) >= 0; }); });
+  };
+  const byAlias = named(alias), byName = byAlias.length ? byAlias : named(typed);
+  return byName.length ? byName : batches.filter(function (b) { return key(b.topic + '|' + b.part).indexOf(typed) >= 0; });
 }
 
 // Link mở thẳng từng phiên trên Claude, nằm ở trang "Links". Chỉ nhận link của claude.ai.
@@ -759,7 +771,8 @@ function planTick(input) {
     } else if (!sent['day:' + date]) {
       messages.push({
         key: 'day:' + date,
-        text: between(batches, date, date).length ? dayMessage(date, batches, input.advice, config) : null
+        text: between(batches, date, date).length ? dayMessage(date, batches, input.advice, config) : date === now.date ? emptyDayMessage(batches, now) : null,
+        buttons: date === now.date && !between(batches, date, date).length
       });
     }
   });

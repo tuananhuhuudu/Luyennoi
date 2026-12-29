@@ -86,7 +86,7 @@ function tick() {
     props.setProperty('SEEN', JSON.stringify(plan.seen));
     plan.messages.forEach(function (m) {
       try {
-        if (m.text !== null) sendMessage(m.text, /^(wake|nudge):/.test(m.key) ? readLinks() : []);
+        if (m.text !== null) sendMessage(m.text, m.buttons || /^(wake|nudge):/.test(m.key) ? readLinks() : []);
         save(m.props || {});
         props.setProperty(m.key, '1');
       } catch (e) { failures.push(e.message); } // không đánh dấu, lần chạy sau gửi lại

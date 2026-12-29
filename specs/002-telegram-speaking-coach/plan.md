@@ -24,7 +24,7 @@ Claude ghi mỗi phiên luyện vào một Google Sheet khi người học nói 
 
 **Constraints**: Tài khoản Google thường có 90 phút chạy trigger mỗi ngày; không máy chủ; không Claude API; không để lộ token
 
-**Scale/Scope**: 1 người dùng, khoảng 5 phiên và 30 dòng mỗi ngày
+**Scale/Scope**: 1 người dùng, khoảng 6 phiên và 30 dòng mỗi ngày
 
 ## Constitution Check
 

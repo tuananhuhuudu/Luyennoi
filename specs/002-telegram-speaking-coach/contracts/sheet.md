@@ -7,6 +7,7 @@ Dòng 1 là tiêu đề, đúng tên và thứ tự. Thời gian theo giờ Vi�
 
 - Mỗi lỗi một dòng. Các dòng của một lần lưu lặp lại giống nhau ở mọi cột, trừ ba cột lỗi.
 - Không có lỗi: vẫn một dòng, để trống ba cột lỗi.
+- Số phút: số nguyên 1–300 khi biết chắc, `~N` khi là ước lượng, hoặc trống.
 
 ## Loại lỗi
 `Thì` · `Số ít/số nhiều` · `Mạo từ` · `Chủ ngữ-động từ` · `Thiếu động từ` · `Giới từ` · `Dùng từ` · `Trật tự từ` · `Diễn đạt` · `Khác`
