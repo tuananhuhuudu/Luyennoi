@@ -43,6 +43,7 @@ function setup() {
     { command: 'luyen', description: 'Open a session in Claude' },
     { command: 'homnay', description: 'Today: mistakes and advice' },
     { command: 'tuannay', description: 'This week: summary' },
+    { command: 'cautruc', description: 'One structure to practise' },
     { command: 'on', description: 'Review an old mistake' },
     { command: 'chuoi', description: 'Your streak and last practice dates' },
     { command: 'band', description: 'This month: band and mistakes' },
@@ -122,7 +123,9 @@ function answerCommands(commands, x) {
     try {
       const change = timeCommand(c.text, x.config, x.now, x.all), practice = /^\/(luyen|link)\b/i.test(clean(c.text)) ? practiceCommand(c.text, readLinks()) : null;
       const awake = clean(c.text).toLowerCase().indexOf('/day') === 0 || (x.wokeUp && isAwake(c.text));
-      const answer = change || practice || examCommand(c.text, x.now, x.all, batches) || (awake && { props: {}, text: awakeMessage(batches, x.now.date), links: readLinks() }) ||
+      const structure = structureCommand(c.text, batches, x.all);
+      if (structure && structure.part) structure.links = structureLinks(structure.part);
+      const answer = change || practice || structure || examCommand(c.text, x.now, x.all, batches) || (awake && { props: {}, text: awakeMessage(batches, x.now.date, x.all), links: readLinks() }) ||
         quizCommand(c.text, batches, x.all, x.now) || { props: {}, text: replyTo(c.text, batches, x.advice, x.now, x.config) };
       if (answer.link) saveLink(answer.link);
       sendMessage(answer.text, answer.links);
@@ -235,6 +238,12 @@ function readRows(name, headers) {
 // Thiếu trang "Links" hay trang bị hỏng thì tin vẫn gửi, chỉ không có nút.
 function readLinks() {
   try { return parseLinks(readRows('Links', LINK_HEADERS)); } catch (e) { console.warn(e.message); return []; }
+}
+
+// Các phiên hợp với Part của cấu trúc; không có phiên nào khớp thì đưa tất cả.
+function structureLinks(part) {
+  const links = readLinks(), picked = pickSessions(links, 'part' + part);
+  return picked.length ? picked : links;
 }
 
 function saveLink(link) {

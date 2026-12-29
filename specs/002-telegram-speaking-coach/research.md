@@ -33,3 +33,13 @@
 - **Decision**: Không có mốc thì ước lượng theo lượt: 0,5 phút cho mỗi lượt trả lời ngắn, 2 phút cho mỗi lượt nói dài (đã gồm lời Claude), ghi `~N`.
 - **Rationale**: Claude không thấy giờ gửi của từng tin. Đếm lượt thì làm được ở mọi chế độ; dấu `~` giữ cho số ước lượng không lẫn với số đo.
 - **Chưa kiểm chứng**: hai hệ số trên chưa đo với buổi thật có bấm giờ; chỉnh lại sau vài buổi.
+
+## 8. Ghi lại cấu trúc đã dùng (2026-12-29)
+- **Decision**: Claude thêm mã `#S07 x2` vào cột "Từ mới" trong cùng lần ghi.
+- **Rationale**: Không đổi cột nên dữ liệu cũ vẫn đúng; chỉ một lần ghi nên người học không phải duyệt thêm.
+- **Alternatives considered**: Trang mới (thêm một lần duyệt); cột mới (phải sửa mọi nơi đọc nhật ký).
+- **Hạn chế**: Claude là bên quyết định một lần dùng có đúng không; bot chỉ đếm.
+
+## 9. Nơi đặt danh sách cấu trúc cho Claude (2026-12-29)
+- **Quan sát**: Ô hướng dẫn của project cắt phần vượt khoảng 8.000 ký tự mà không báo; hướng dẫn cũ đã dài gần 7.800.
+- **Decision**: Danh sách và cách tập nằm trong một file của project; hướng dẫn chỉ có dòng trỏ tới.

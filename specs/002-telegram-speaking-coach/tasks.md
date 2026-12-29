@@ -92,6 +92,15 @@
 - [X] T039 [US1] Đưa lên bot và claude.ai
 - [ ] T040 [US1] **(người học)** Lưu một buổi giọng nói thật, so số phút với đồng hồ
 
+## Phase 11: User Story 6 - Cấu trúc nói (thêm 2026-12-29)
+
+- [X] T041 [US6] Kiểm thử danh sách, tiến độ, `/cautruc`, tin gọi dậy và so khớp với hướng dẫn trong `tests/core.test.js`
+- [X] T042 [US6] Danh sách 30 cấu trúc và lệnh trong `apps-script/Core.gs`
+- [X] T043 [US6] Nối lệnh, nút và menu trong `apps-script/Main.gs`
+- [X] T044 [US6] Danh sách và cách tập trong `claude/speaking-structures.md`, dòng trỏ tới trong `claude/project-instructions.md`, một dòng trong `README.md`
+- [X] T045 [US6] Đưa lên bot và claude.ai, thử lệnh thật
+- [ ] T046 [US6] **(người học)** Tập một cấu trúc trong buổi thật rồi lưu
+
 ## Dependencies
 
 - Phase 1 → Phase 2 → US1 → US2 → US3 → Polish. US2 và US3 dùng chung nhịp chạy của US1.

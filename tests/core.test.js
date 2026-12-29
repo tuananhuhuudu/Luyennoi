@@ -8,7 +8,7 @@ const source = (f) => fs.readFileSync(path.join(__dirname, '../apps-script', f),
 function load(globals = {}) {
   const ctx = vm.createContext({ console, ...globals });
   vm.runInContext(source('Core.gs') + '\n' + source('Main.gs') +
-    '\nthis.LOG_HEADERS = LOG_HEADERS; this.ADVICE_HEADERS = ADVICE_HEADERS;', ctx);
+    '\nthis.LOG_HEADERS = LOG_HEADERS; this.ADVICE_HEADERS = ADVICE_HEADERS; this.STRUCTURES = STRUCTURES;', ctx);
   return ctx;
 }
 const core = load();
@@ -109,6 +109,65 @@ test('số phút ước lượng "~N" được nhận và luôn hiện dấu ~',
   assert.match(day('~10', ''), /~10 minutes, 1 save with no time given$/);
   assert.match(core.weekMessage('2026-12-27', parse('20', '~10'), []), /~30 minutes/);
   for (const bad of ['~', '~0', '~301', '~~5', '5~', '~abc']) assert.equal(parse(bad)[0].problems.length, 1, bad);
+});
+
+test('cấu trúc: mã trong cột Từ mới được đếm một lần mỗi lần lưu và không lẫn vào từ mới', () => {
+  const save = (at, phrases) => [row(at, 'A', { ...plural, phrases }), row(at, 'A', { ...tense, phrases })];
+  const log = [...save('2026-12-25 10:00', 'swamped; #S01'), ...save('2026-12-26 10:00', '#S01 x1; #S11 ×3; #S99; #S0; #x; get by')];
+  const b = core.parseLog(log, '2026-12-26');
+  assert.deepEqual({ ...b[1].structures }, { 1: 1, 11: 3 });
+  assert.deepEqual([...b[1].phrases], ['get by']);
+  assert.match(core.batchMessage(b[1]), /🧱 Structures you used\n• What I like most about[^\n]* ×1\n• [^\n]* ×3$/);
+  assert.doesNotMatch(core.batchMessage(b[1]) + core.dayMessage('2026-12-26', b, [], config) + core.weekMessage('2026-12-27', b, []), /#S/);
+  const s = core.structureState(b, {});
+  assert.equal(s.done(1), true); assert.equal(s.done(11), true); assert.equal(s.next(), 21);
+});
+
+test('/cautruc: xen kẽ Part, chưa đủ 2 lần thì giữ nguyên, bỏ qua được', () => {
+  const used = (...marks) => core.parseLog([row('2026-12-26 10:00', 'A', { ...plural, phrases: marks.join(';') })], '2026-12-26');
+  const ask = (t, b = [], all = {}) => core.structureCommand(t, b, all), num = (r) => Number(r.text.match(/Structure (\d+)/)[1]);
+  assert.equal(ask('/homnay'), null); assert.equal(ask('cautruc'), null);
+  assert.equal(num(ask('/cautruc')), 1); assert.equal(ask('/cautruc').part, 1);
+  assert.equal(num(ask('/cautruc@bot', used('#S01 x2'))), 11);
+  assert.equal(num(ask('/cautruc', used('#S01 x2', '#S11 x2'))), 21);
+  assert.equal(num(ask('/cautruc', used('#S01 x2', '#S11 x2', '#S21 x2'))), 2);
+  assert.match(ask('/cautruc', used('#S01')).text, /Structure 1 \(Part 1\), used 1\/2/);
+  assert.equal(num(ask('/cautruc part 2')), 11); assert.equal(num(ask('/cautruc 30')), 30); assert.equal(ask('/cautruc 30').part, 3);
+  const skip = ask('/cautruc tiếp');
+  assert.match(skip.text, /Skipped number 1/); assert.equal(num(skip), 11); assert.equal(skip.props.STRUCT_SKIP, '1');
+  assert.equal(ask('/cautruc tiep', [], skip.props).props.STRUCT_SKIP, '1,11');
+  assert.match(ask('/cautruc 99').text, /did not understand "99"/);
+  assert.match(ask('/cautruc list', used('#S01 x2', '#S02'), { STRUCT_SKIP: '3' }).text, /1\/30 done[\s\S]*✅ 1\.[\s\S]*🔸 2\.[\s\S]*⏭ 3\.[\s\S]*▫️ 4\./);
+  const every = used(...Array.from({ length: 30 }, (_, i) => `#S${i + 1} x2`));
+  assert.match(ask('/cautruc', every).text, /🏆/); assert.match(ask('/cautruc part1', every).text, /every Part 1 structure/);
+  assert.equal(core.structureLines(every, {}), null);
+  const last = ask('/cautruc tiep', used(...Array.from({ length: 29 }, (_, i) => `#S${i + 1} x2`)));
+  assert.match(last.text, /🏆/); assert.equal(last.props.STRUCT_SKIP, '30');
+});
+
+test('cấu trúc hiện ở lần gọi dậy đầu và /day; nút đúng Part; hướng dẫn cho Claude khớp danh sách', () => {
+  const clock = { now: '2026-12-29 07:00' };
+  const { app, state } = fakeGoogle([], clock, [['Phiên', 'Link'], ...linkRows()]);
+  Object.assign(state.props, { UPDATE_OFFSET: '1', WAKE_ON: 'true', WAKE_TIME: '07:00', START_DATE: '2026-12-29' });
+  app.tick(); clock.now = '2026-12-29 07:05'; app.tick();
+  const rings = state.sent.filter((m) => /WAKE UP/.test(m.text));
+  assert.match(rings[0].text, /🧱 Structure 1 [\s\S]*Reply \/day/); assert.doesNotMatch(rings[1].text, /🧱/);
+  const say = (text, id) => { state.updates.push({ update_id: id, message: { chat: { id: 1 }, text } }); app.tick(); return state.sent.at(-1); };
+  assert.match(say('/day', 1).text, /Good morning[\s\S]*🧱 Structure 1 /);
+  const skip = say('/cautruc tiep', 2);
+  assert.equal(state.props.STRUCT_SKIP, '1');
+  assert.deepEqual(skip.reply_markup.inline_keyboard.map((r) => r[0].text), ['🎙 ' + SESSIONS[2]]);
+  assert.equal(say('/cautruc list', 3).reply_markup, undefined);
+  const guide = fs.readFileSync(path.join(__dirname, '../claude/speaking-structures.md'), 'utf8');
+  const listed = [...guide.matchAll(/^  (\d+)\. (.+)$/gm)].map((m) => [Number(m[1]), m[2]]);
+  assert.deepEqual(listed, [...core.STRUCTURES].map((s, i) => [i + 1, s[0]]));
+});
+
+test('hướng dẫn project vừa ô 8.000 ký tự của claude.ai, chừa 150 cho link Sheet', () => {
+  const text = fs.readFileSync(path.join(__dirname, '../claude/project-instructions.md'), 'utf8').match(/```text\n([\s\S]*?)\n```/)[1];
+  const size = text.replace(/\n/g, '\r\n').length; // ô này tính mỗi lần xuống dòng là hai ký tự
+  assert.ok(size <= 7850, String(size));
+  assert.match(text, /file "Speaking structures"/);
 });
 
 test('ngày chưa học vẫn có tin lúc tổng kết; hôm qua trống thì không gửi bù; Chủ nhật chỉ có tổng kết tuần', () => {
@@ -699,6 +758,7 @@ test('mọi tin gửi đi đều bằng tiếng Anh', () => {
   const two = [{ session: 'S1', url: chat(1), topic: '', part: '' }, { session: 'S2', url: chat(2), topic: '', part: '' }];
   ['/luyen', '/luyen s1', '/luyen zzz', '/link', '/link s1', '/link s ' + chat(3), '/link s1 ' + chat(3), '/link ' + chat(3)].forEach((c) => [two, []].forEach((l) => texts.push(core.practiceCommand(c, l).text)));
   ['/thi', '/thi thang 4 7.0', '/thi 15/04', '/thi 7.0', '/thi x', '/thi tat'].forEach((c) => texts.push(core.examCommand(c, now, {}, b).text));
+  Array.from({ length: 30 }, (_, i) => '/cautruc ' + (i + 1)).concat(['/cautruc', '/cautruc tiep', '/cautruc zz', '/cautruc list']).forEach((c) => texts.push(core.structureCommand(c, b, {}).text));
   const all = {}, say = (t) => { const r = core.quizCommand(t, b, all, now); if (r) { Object.assign(all, r.props); texts.push(r.text); } };
   ['/dapan', '/on', '/dung', 'wrong one', '/dung', '/dung', '/on', '/dapan', '/on', '/bo', '/on', '/on'].forEach(say);
   assert.match(core.batchMessage(one[0]), /Free talk/);

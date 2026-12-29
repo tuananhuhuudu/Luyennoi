@@ -86,6 +86,26 @@ Người học mở thêm phiên "IELTS Speaking practice" (hỏi Part 1 theo ch
 
 ---
 
+### User Story 6 - Mỗi lúc tập một cấu trúc nói (Priority: P2, thêm 2026-12-29)
+
+Người học được gợi ý đúng một cấu trúc linh hoạt mỗi lần, có ví dụ, rồi tự dùng nó khi luyện với Claude. Dùng được thì sang cấu trúc sau, chưa dùng được thì gặp lại.
+
+**Why this priority**: Tiêu chí ngữ pháp cần nhiều kiểu câu dùng đúng. Danh sách dài thì không nhớ; tập từng cái trong câu của chính mình thì nhớ.
+
+**Independent Test**: Nhắn `/cautruc`, nói số cấu trúc với Claude, dùng 2 lần, lưu buổi, rồi nhắn `/cautruc` và thấy cấu trúc mới.
+
+**Acceptance Scenarios**:
+
+1. **Given** chưa dùng cấu trúc nào, **When** nhắn `/cautruc`, **Then** thấy số, mẫu câu, lúc nên dùng, một ví dụ, câu cần nói với Claude và nút các phiên hợp với Part đó.
+2. **Given** tin gọi dậy đầu tiên trong ngày hoặc câu trả lời `/day`, **When** tin tới, **Then** có cấu trúc đang tập kèm ví dụ; các lần réo sau không lặp lại.
+3. **Given** người học nói "Structure 7", **When** luyện, **Then** Claude hỏi những câu hợp với cấu trúc 7 và nhắc dùng nó ít nhất 2 lần, nhưng không ép khi không tự nhiên.
+4. **Given** đã dùng đúng 2 lần trong câu của mình, **When** lưu, **Then** tin xác nhận ghi cấu trúc đã xong và `/cautruc` chuyển sang cái sau.
+5. **Given** mới dùng 1 lần, **When** nhắn `/cautruc`, **Then** vẫn là cấu trúc đó, ghi 1/2.
+6. **Given** không thích cấu trúc đang tập, **When** nhắn `/cautruc tiep`, **Then** bỏ qua và sang cái sau; `/cautruc 7` chỉ xem, `/cautruc part2` xem cái đang chờ của Part 2, `/cautruc list` xem tiến độ.
+7. **Given** Claude nói mẫu và người học chỉ nhắc lại, **When** lưu, **Then** lần đó không được tính.
+
+---
+
 ### User Story 3 - Nhận tổng kết và lời khuyên hàng tuần (Priority: P3)
 
 Tối Chủ nhật, người học nhận tổng kết tuần: số phiên, số phút, điểm ước lượng, lỗi lặp nhiều nhất, từ mới, so sánh với tuần trước và 3 việc cần làm.
@@ -140,6 +160,10 @@ Tối Chủ nhật, người học nhận tổng kết tuần: số phiên, số
 - **FR-021**: Thêm phiên mới MUST chỉ cần đưa phiên vào project, thêm tên vào hướng dẫn và thêm một dòng ở trang `Links`.
 - **FR-022**: Người học MUST lưu bù được buổi của hôm qua, và buổi đó MUST được tính vào ngày hôm qua.
 - **FR-023**: Số phút của mỗi lần lưu MUST lấy theo thứ tự: người học nói; cộng từ mốc giờ; ước lượng từ số lượt nói. Số ước lượng MUST ghi dạng `~N`, và tổng có ít nhất một số ước lượng MUST hiện `~`.
+- **FR-024**: Hệ thống MUST gợi ý từng cấu trúc một, xen kẽ ba Part, từ một danh sách viết sẵn gồm các mẫu câu linh hoạt, không có câu học thuộc.
+- **FR-025**: Một cấu trúc MUST chỉ được tính là xong khi nhật ký có tổng cộng ít nhất 2 lần dùng đúng trong câu của chính người học.
+- **FR-026**: Việc ghi cấu trúc MUST NOT thêm cột, thêm lần ghi hay thêm lần duyệt; mã cấu trúc MUST NOT hiện lẫn trong danh sách từ mới.
+- **FR-027**: Danh sách trong bot và trong hướng dẫn cho Claude MUST giống nhau về số và mẫu câu.
 
 ### Key Entities
 

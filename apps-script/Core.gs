@@ -88,7 +88,7 @@ function parseRow(cells, rowNumber, today) {
   return {
     row: rowNumber, moment: moment, session: c[1], part: c[2], topic: c[3],
     minutes: minutes.value, aboutMinutes: about, band: band.value, nextFocus: c[10],
-    phrases: c[9].split(';').map(clean).filter(String),
+    phrases: c[9].split(';').map(clean).filter(function (p) { return p && p[0] !== '#'; }), structures: structureMarks(c[9]),
     mistake: c[6] ? { said: c[6], correct: c[7], type: type } : null,
     problems: problems, raw: c
   };
@@ -108,7 +108,7 @@ function parseLog(rows, today) {
       b = byKey['k' + key] = {
         key: key, date: r.moment ? r.moment.date : null, time: r.moment ? r.moment.time : null,
         session: r.session, part: r.part, topic: r.topic, minutes: null, aboutMinutes: false, band: null,
-        nextFocus: '', phrases: [], mistakes: [], problems: [], validRows: 0, raw: []
+        nextFocus: '', phrases: [], structures: {}, mistakes: [], problems: [], validRows: 0, raw: []
       };
       batches.push(b);
     }
@@ -119,6 +119,8 @@ function parseLog(rows, today) {
     if (b.band === null) b.band = r.band;
     if (!b.nextFocus) b.nextFocus = r.nextFocus;
     r.phrases.forEach(function (p) { if (b.phrases.indexOf(p) < 0) b.phrases.push(p); });
+    // Mọi dòng của một lần lưu lặp lại cùng mã nên lấy số lớn nhất, không cộng.
+    Object.keys(r.structures).forEach(function (n) { b.structures[n] = Math.max(b.structures[n] || 0, r.structures[n]); });
     if (r.mistake) b.mistakes.push(r.mistake);
   });
   return batches;
@@ -228,6 +230,9 @@ function batchMessage(b) {
     if (top.length) lines.push('', '👇 Fix these first');
     top.forEach(function (m) { lines.push(mistakeText(m)); });
     if (b.nextFocus) lines.push(top.length ? null : '', reviewText(b.nextFocus));
+    const used = Object.keys(b.structures);
+    if (used.length) lines.push('', '🧱 Structures you used');
+    used.forEach(function (n) { lines.push('• ' + STRUCTURES[n - 1][0] + ' ×' + b.structures[n]); });
   }
   if (b.problems.length) {
     lines.push('⚠️ Some rows in the Sheet need fixing and were not counted:');
@@ -587,10 +592,10 @@ function isAwake(text) {
   return clean(text).toLowerCase().split(/[\s@]/)[0] === '/day' || ['day', 'day roi', 'roi', 'ok', 'oke', 'xac nhan'].indexOf(plain(text)) >= 0;
 }
 
-function awakeMessage(batches, today) {
+function awakeMessage(batches, today, all) {
   const s = streaks(batches, today), stale = lastPractice(batches, today)[0];
   return finish(['☀️ Good morning! Well done for getting up.', s.now && !s.savedToday ? '🔥 ' + s.now + '-day streak. Practise early and it\'s safe.' : null,
-    stale && stale.days ? '🎙 Try "' + stale.session + '" today. You last practised it ' + many(stale.days, 'day') + ' ago.' : null, '🧠 To wake your brain up, send /on and fix one sentence.']);
+    stale && stale.days ? '🎙 Try "' + stale.session + '" today. You last practised it ' + many(stale.days, 'day') + ' ago.' : null, '🧠 To wake your brain up, send /on and fix one sentence.', '', structureLines(batches, all)]);
 }
 
 // "/homnay youtube": chỉ lấy phiên có chữ đó trong tên, không có thì tìm trong chủ đề và Part.
@@ -681,6 +686,113 @@ function practiceCommand(text, links) {
   return { props: {}, text: '✅ Link updated for "' + next.session + '". Tap to check it.', links: [next], link: next };
 }
 
+// Mỗi lúc tập một cấu trúc: 1–10 cho Part 1, 11–20 cho Part 2, 21–30 cho Part 3. [mẫu, lúc nên dùng, ví dụ]
+// Đổi số hay mẫu câu thì đổi cả trong claude/speaking-structures.md và file trên claude.ai.
+const STRUCTURES = [
+  ["What I like most about ... is that ...", "say what you enjoy", "What I like most about my city is that everything is close to my house."],
+  ["I used to ..., but now ...", "show a change in your life", "I used to play football every day, but now I only have time at weekends."],
+  ["It depends on ... If ..., I ...", "give two sides to a simple question", "It depends on the weather. If it's sunny, I usually go for a walk."],
+  ["I tend to ..., especially when ...", "talk about a habit", "I tend to listen to music, especially when I'm on the bus."],
+  ["I'd rather ... than ...", "compare two choices", "I'd rather cook at home than eat out, because it's cheaper."],
+  ["The main reason I ... is that ...", "explain why", "The main reason I learn English is that I want to work abroad."],
+  ["I find it + adjective + to ...", "give your feeling about an action", "I find it hard to wake up early in winter."],
+  ["I've been ...ing for / since ...", "talk about something you started before and still do", "I've been learning the guitar for about two years."],
+  ["It not only ..., but it also ...", "add a second point", "It not only saves money, but it also helps me stay healthy."],
+  ["..., which + verb ...", "add a comment to the whole sentence", "I walk to school every day, which helps me clear my head."],
+  ["The person / thing I'd like to talk about is ..., who / which ...", "start your talk and add a detail", "The person I'd like to talk about is my uncle, who taught me how to swim."],
+  ["It happened when I was ...ing", "set the scene", "It happened when I was studying for my final exams."],
+  ["Before that, I had never ...", "show that it was new for you", "Before that, I had never spoken in front of so many people."],
+  ["At first ..., but after a while ...", "show how things changed in a story", "At first I felt nervous, but after a while I started to enjoy it."],
+  ["What surprised me was how ...", "point at the most interesting part", "What surprised me was how friendly everyone was."],
+  ["By the time ..., ... had already ...", "put two past events in order", "By the time we arrived, the show had already started."],
+  ["If I hadn't ..., I wouldn't have ...", "imagine a different past", "If I hadn't missed the bus, I wouldn't have met my best friend."],
+  ["Looking back, I wish I had ...", "share a regret", "Looking back, I wish I had taken more photos."],
+  ["I was so ... that ...", "describe a strong feeling and its result", "I was so nervous that I forgot my first line."],
+  ["It reminds me of the time when ...", "link to a memory at the end of a talk", "It reminds me of the time when my family lived by the sea."],
+  ["While some people ..., others ...", "show two groups", "While some people enjoy working from home, others miss their colleagues."],
+  ["One reason is that ... Another is that ...", "give two clear reasons", "One reason is that houses are expensive. Another is that young people marry later."],
+  ["If people ..., they would ...", "imagine a change in society", "If people used buses more, they would save a lot of money."],
+  ["The more ..., the more ...", "show how two things grow together", "The more people travel, the more they understand other cultures."],
+  ["Compared with ..., ... is much more ...", "compare two times, places or groups", "Compared with the past, education is much more expensive now."],
+  ["It's likely that ... will ...", "talk about the future", "It's likely that more people will work from home."],
+  ["This could lead to ..., which would ...", "explain a result and its effect", "This could lead to less traffic, which would make the air cleaner."],
+  ["Although ..., I still think ...", "accept the other side, then keep your view", "Although phones can be distracting, I still think they help students."],
+  ["... should be + past participle ...", "say what society needs to do", "Children should be taught how to manage money."],
+  ["A good example of this is ..., where / who ...", "support an idea", "A good example of this is Singapore, where most people use public transport."]
+];
+const STRUCTURE_USES = 2; // dùng đúng chừng này lần thì sang cái sau
+
+// "#S07 x2" trong cột Từ mới → { 7: 2 }
+function structureMarks(cell) {
+  const marks = {};
+  clean(cell).split(';').forEach(function (p) {
+    const m = clean(p).match(/^#S0?(\d{1,2})(?:\s*[x×]\s*(\d{1,2}))?$/i), n = m ? Number(m[1]) : 0;
+    if (n >= 1 && n <= STRUCTURES.length) marks[n] = Math.max(marks[n] || 0, m[2] ? Number(m[2]) : 1);
+  });
+  return marks;
+}
+
+function structurePart(n) { return Math.ceil(n / 10); }
+
+// Số lần đã dùng, tính lại từ nhật ký; next(part) là cấu trúc đang chờ, xen kẽ Part 1, 2, 3.
+function structureState(batches, all) {
+  const uses = {}, skipped = ((all || {}).STRUCT_SKIP || '').split(',').map(Number);
+  batches.forEach(function (b) { Object.keys(b.structures || {}).forEach(function (n) { uses[n] = (uses[n] || 0) + b.structures[n]; }); });
+  const done = function (n) { return (uses[n] || 0) >= STRUCTURE_USES; };
+  const next = function (part) {
+    for (let i = 0; i < 10; i++) for (let p = 1; p <= 3; p++) {
+      const n = (p - 1) * 10 + i + 1;
+      if ((!part || p === part) && !done(n) && skipped.indexOf(n) < 0) return n;
+    }
+    return 0;
+  };
+  return { uses: uses, skipped: skipped, done: done, next: next };
+}
+
+function structureText(n, uses) {
+  const s = STRUCTURES[n - 1];
+  return '🧱 Structure ' + n + ' (Part ' + structurePart(n) + ')' + (uses ? ', used ' + Math.min(uses, STRUCTURE_USES) + '/' + STRUCTURE_USES : '') +
+    '\n' + s[0] + '\n💡 Use it to ' + s[1] + '.\n✅ ' + s[2] + '\n🗣 Tell Claude: "Structure ' + n + '"';
+}
+
+function structureLines(batches, all) {
+  const state = structureState(batches, all), n = state.next();
+  return n ? structureText(n, state.uses[n]) : null;
+}
+
+// /cautruc: cấu trúc đang tập. Trả về null nếu là lệnh khác. part để chọn nút phiên hợp với cấu trúc đó.
+function structureCommand(text, batches, all) {
+  const words = clean(text).split(/\s+/);
+  if (words[0].toLowerCase().split('@')[0] !== '/cautruc') return null;
+  const want = plain(words.slice(1).join(' ')).replace(/\s+/g, ''), state = structureState(batches, all), props = {};
+  const help = '/cautruc tiep to skip it, /cautruc list to see your progress.';
+  const show = function (n, before) {
+    return { props: props, part: structurePart(n), text: finish([before, structureText(n, state.uses[n]), '', '🎯 Use it ' + STRUCTURE_USES + ' times in your own sentences, then save your session.', '👉 ' + help]) };
+  };
+  const over = function (what) { return { props: props, text: '🏆 You have finished or skipped every ' + what + '. Send /cautruc list to see them.' }; };
+  if (want === 'list') {
+    const lines = ['🧱 Your structures: ' + STRUCTURES.filter(function (_, i) { return state.done(i + 1); }).length + '/' + STRUCTURES.length + ' done'];
+    STRUCTURES.forEach(function (s, i) {
+      const n = i + 1;
+      if (i % 10 === 0) lines.push('', 'Part ' + structurePart(n));
+      lines.push((state.done(n) ? '✅ ' : state.skipped.indexOf(n) >= 0 ? '⏭ ' : state.uses[n] ? '🔸 ' : '▫️ ') + n + '. ' + s[0]);
+    });
+    return { props: props, text: finish(lines.concat(['', '👉 Send /cautruc 7 to see number 7.'])) };
+  }
+  if (/^\d{1,3}$/.test(want) && STRUCTURES[want - 1]) return show(Number(want));
+  const part = want.match(/^part([123])$/);
+  if (part) { const n = state.next(Number(part[1])); return n ? show(n) : over('Part ' + part[1] + ' structure'); }
+  const now = state.next();
+  if (!now) return over('structure');
+  if (want === 'tiep' || want === 'skip') {
+    state.skipped = state.skipped.filter(Boolean).concat(now);
+    props.STRUCT_SKIP = state.skipped.join(',');
+    const n = structureState(batches, { STRUCT_SKIP: props.STRUCT_SKIP }).next();
+    return n ? show(n, '⏭ Skipped number ' + now + '.\n') : Object.assign(over('structure'), { props: props });
+  }
+  return show(now, want ? '🤔 I did not understand "' + clip(words.slice(1).join(' '), 40) + '". Here is the one you are practising.\n' : null);
+}
+
 function replyTo(text, batches, advice, now, config) {
   const command = clean(text).toLowerCase().split(/[\s@]/)[0];
   const words = clean(text).split(/\s+/).slice(1).join(' ');
@@ -705,7 +817,7 @@ function replyTo(text, batches, advice, now, config) {
   }
   if (command === '/chuoi') return streakMessage(batches, now.date);
   if (command === '/band') return bandMessage(now.date, batches);
-  return '🤖 What I can do\n🎙 /luyen open a session in Claude\n📅 /homnay today\'s mistakes and advice\n📊 /tuannay this week\'s summary\n🔁 /on review an old mistake\n🔥 /chuoi your streak\n📈 /band this month\'s band\n🎓 /thi exam date and target\n🔗 /link change a session\'s link\n⏰ /gio see or change message times\n\n💡 Add a session name to see just that one, for example /homnay youtube.';
+  return '🤖 What I can do\n🎙 /luyen open a session in Claude\n📅 /homnay today\'s mistakes and advice\n📊 /tuannay this week\'s summary\n🧱 /cautruc one structure to practise\n🔁 /on review an old mistake\n🔥 /chuoi your streak\n📈 /band this month\'s band\n🎓 /thi exam date and target\n🔗 /link change a session\'s link\n⏰ /gio see or change message times\n\n💡 Add a session name to see just that one, for example /homnay youtube.';
 }
 
 // Quyết định tin nào cần gửi. text = null nghĩa là đã xử lý, không cần gửi.
@@ -754,7 +866,7 @@ function planTick(input) {
   const slot = wakeSlot(config, sent, now), exam = examLine(sent, batches, now.date);
   if (slot >= 0 && !sent[wakeKey(now.date, slot)]) {
     messages.push({ key: wakeKey(now.date, slot), text: (slot < 2 ? '⏰' : '🚨😤🚨') + ' WAKE UP! TIME TO STUDY! (' + (slot + 1) + '/' + WAKE_TIMES + ')\n' + (slot < 2 ? '🌅 ' : '🛏❌ ') + pickLine(slot < 2 ? WAKE_SOFT : WAKE_HARD, now.date, slot, sent) +
-      (exam ? '\n' + exam : '') + '\n\n👉 Reply /day to stop me.' });
+      (exam ? '\n' + exam : '') + (slot ? '' : '\n\n' + structureLines(batches, sent)) + '\n\n👉 Reply /day to stop me.' });
   }
 
   const nudgeKey = 'nudge:' + now.date;

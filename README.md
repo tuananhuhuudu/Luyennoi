@@ -48,6 +48,8 @@ Mỗi trưa 12:00 bot gửi một câu bạn từng nói sai để sửa lại; 
 
 `/luyen` hiện nút mở thẳng từng phiên trên Claude; điền link vào trang `Links` của Sheet (cột `Phiên`, `Link`), hoặc đổi bằng `/link part2 https://claude.ai/chat/...`.
 
+`/cautruc` cho một cấu trúc nói để tập; nói "Structure 7" với Claude để luyện, dùng đúng 2 lần rồi lưu buổi thì sang cái sau. `/cautruc tiep` bỏ qua, `/cautruc part2` chọn Part, `/cautruc list` xem tiến độ.
+
 `/thi thang 4 7.0` hoặc `/thi 15/04` để tin gọi dậy đếm ngược tới ngày thi; `/thi tat` để tắt.
 
 `/chuoi` xem chuỗi ngày học và phiên lâu chưa luyện; `/band` xem band và lỗi tháng này, bot tự gửi báo cáo tháng trước lúc 9:00 ngày 1.
